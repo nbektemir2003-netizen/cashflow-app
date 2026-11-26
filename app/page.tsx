@@ -34,6 +34,7 @@ import NotificationToast from './components/NotificationToast'
 import AuthModal from './components/AuthModal'
 import OnboardingModal from './components/OnboardingModal'
 import BalancesBar from './components/BalancesBar'
+import InstallHint from './components/InstallHint'
 import { computeAccountBalance } from './lib/balances'
 
 type Tab = 'fact' | 'plan' | 'report' | 'history'
@@ -587,6 +588,7 @@ export default function Home() {
 
       {/* Content */}
       <main className="flex-1 max-w-lg mx-auto w-full px-4 py-4 pb-8">
+        <InstallHint />
         {activeTab === 'fact' && (
           <FactView
             year={currentYear}

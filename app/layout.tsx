@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import ServiceWorkerRegister from './components/ServiceWorkerRegister'
 
 export const metadata: Metadata = {
   title: 'Финик — Личные финансы',
   description: 'Приложение для личного финансового учёта. Планируй бюджет, отслеживай доходы и расходы.',
-  icons: { icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">💰</text></svg>' },
+  // Иконки берутся из app/icon.png и app/apple-icon.png, манифест — из app/manifest.ts
+  appleWebApp: { capable: true, title: 'Финик', statusBarStyle: 'black' },
+  // iOS иначе превращает суммы вроде "100 000" в ссылки-телефоны
+  formatDetection: { telephone: false },
 }
 
 export const viewport: Viewport = {
@@ -31,7 +35,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="bg-gray-50 dark:bg-gray-950 antialiased" suppressHydrationWarning>{children}</body>
+      <body className="bg-gray-50 dark:bg-gray-950 antialiased" suppressHydrationWarning>
+        {children}
+        <ServiceWorkerRegister />
+      </body>
     </html>
   )
 }
