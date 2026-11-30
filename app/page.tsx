@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { MONTHS_RU, fmt, DEFAULT_CATEGORIES, DEPOSIT_TOPUP_CATEGORY_ID } from './lib/data'
 import { Transaction, AppNotification, Category, Account, Transfer, RecurringPayment } from './lib/types'
 import {
@@ -35,6 +35,7 @@ import AuthModal from './components/AuthModal'
 import OnboardingModal from './components/OnboardingModal'
 import BalancesBar from './components/BalancesBar'
 import InstallHint from './components/InstallHint'
+import AutomationModal from './components/AutomationModal'
 import { computeAccountBalance } from './lib/balances'
 
 type Tab = 'fact' | 'plan' | 'report' | 'history'
@@ -55,6 +56,9 @@ export default function Home() {
   const [syncing, setSyncing] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [isLight, setIsLight] = useState(false)
+  const [showAutomation, setShowAutomation] = useState(false)
+  // Момент последней локальной правки операций: сразу после неё фоновое обновление из облака пропускаем
+  const lastLocalWrite = useRef(0)
 
   useEffect(() => {
     setIsLight(!document.documentElement.classList.contains('dark'))
@@ -111,6 +115,32 @@ export default function Home() {
         setShowOnboarding(true)
       }
     }
+  }, [appMode, userId])
+
+  // Оплаты из Wallet приходят в облако, пока приложение открыто: подтягиваем свежие операции
+  // при возврате в приложение и раз в 45 секунд. Несинхронизированные локальные правки сохраняются.
+  useEffect(() => {
+    if (appMode !== 'app' || !userId) return
+    let stopped = false
+    const sig = (list: Transaction[]) =>
+      list.map(t => `${t.id}:${t.amount}:${t.categoryId}:${t.note ?? ''}:${t.accountId ?? ''}:${t.timestamp}`).sort().join('|')
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible') return
+      if (Date.now() - lastLocalWrite.current < 15000) return
+      const cloudTx = await cloudLoadTransactions(userId)
+      if (stopped || cloudTx === null) return
+      const q = getSyncQueue()
+      setTransactions(prev => {
+        const merged = mergeWithQueue(cloudTx, prev, q.txUp, q.txDel)
+        if (sig(merged) === sig(prev)) return prev
+        saveTransactions(merged)
+        return merged
+      })
+    }
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+    document.addEventListener('visibilitychange', onVisible)
+    const timer = setInterval(refresh, 45000)
+    return () => { stopped = true; document.removeEventListener('visibilitychange', onVisible); clearInterval(timer) }
   }, [appMode, userId])
 
   const loadForUser = async (uid: string, email: string) => {
@@ -245,6 +275,7 @@ export default function Home() {
 
   const handleAddTransaction = useCallback(
     async (transaction: Transaction) => {
+      lastLocalWrite.current = Date.now()
       const updated = [...transactions, transaction]
       setTransactions(updated)
       saveTransactions(updated)
@@ -282,6 +313,7 @@ export default function Home() {
   )
 
   const handleDeleteTransaction = useCallback(async (id: string) => {
+    lastLocalWrite.current = Date.now()
     const updated = transactions.filter(t => t.id !== id)
     setTransactions(updated)
     saveTransactions(updated)
@@ -292,6 +324,7 @@ export default function Home() {
   }, [transactions, userId])
 
   const handleEditTransaction = useCallback(async (tx: Transaction) => {
+    lastLocalWrite.current = Date.now()
     const updated = transactions.map(t => t.id === tx.id ? tx : t)
     setTransactions(updated)
     saveTransactions(updated)
@@ -512,6 +545,13 @@ export default function Home() {
           </div>
           <div className="flex items-center gap-3">
             <button
+              onClick={() => setShowAutomation(true)}
+              title="Автоматизация расходов из Wallet"
+              className="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-700 hover:bg-gray-400 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white flex items-center justify-center text-sm transition-colors"
+            >
+              ⚡
+            </button>
+            <button
               onClick={toggleTheme}
               title={isLight ? 'Тёмная тема' : 'Светлая тема'}
               className="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-700 hover:bg-gray-400 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white flex items-center justify-center text-sm transition-colors"
@@ -634,6 +674,8 @@ export default function Home() {
           <HistoryView monthlyPlans={monthlyPlans} transactions={transactions} categories={categories} />
         )}
       </main>
+
+      {showAutomation && <AutomationModal userId={userId} onClose={() => setShowAutomation(false)} />}
 
       {/* Onboarding */}
       {showOnboarding && (

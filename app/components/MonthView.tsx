@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MONTHS_RU, fmt } from '../lib/data'
+import { MONTHS_RU, fmt, UNSORTED_CATEGORY_ID } from '../lib/data'
 import { AnnualPlan, Transaction, Category, Account, Transfer, RecurringPayment } from '../lib/types'
 import AmountModal from './AmountModal'
 import EditTransactionModal from './EditTransactionModal'
@@ -199,6 +199,13 @@ export default function FactView({
         </div>
       )}
 
+      {/* Оплаты, пришедшие автоматически из Wallet, — разнести по категориям */}
+      <UnsortedInbox
+        transactions={monthTx.filter(t => t.categoryId === UNSORTED_CATEGORY_ID).sort((a, b) => b.timestamp - a.timestamp)}
+        categories={categories}
+        onChange={onEditTransaction}
+      />
+
       {/* Начальный остаток (редактируемый) + перевод. Остатки по счетам и конечный остаток
           теперь в закреплённой полосе в шапке. */}
       <div className="flex items-stretch gap-2 mb-4">
@@ -330,6 +337,52 @@ function OverspendTotals({ mandatory, current }: { mandatory: number; current: n
       <div className="flex justify-between text-sm font-bold border-t border-red-800/30 mt-1.5 pt-1.5">
         <span className="text-gray-900 dark:text-white">Всего перерасход</span>
         <span className="text-red-400 whitespace-nowrap">{num(total)}</span>
+      </div>
+    </div>
+  )
+}
+
+function UnsortedInbox({ transactions, categories, onChange }: {
+  transactions: Transaction[]
+  categories: Category[]
+  onChange: (tx: Transaction) => void
+}) {
+  if (transactions.length === 0) return null
+  const groups: { title: string; cats: Category[] }[] = [
+    { title: '🔒 Обязательные', cats: categories.filter(c => c.group === 'mandatory') },
+    { title: '🛒 Текущие', cats: categories.filter(c => c.group === 'current' && c.id !== UNSORTED_CATEGORY_ID) },
+  ]
+  return (
+    <div className="mb-4 bg-blue-900/15 border border-blue-800/30 rounded-xl p-3">
+      <div className="text-blue-400 text-xs font-bold mb-1">📥 Неразобранные оплаты ({transactions.length})</div>
+      <div className="text-gray-500 text-xs mb-2">Пришли из Wallet — выберите категорию</div>
+      <div className="divide-y divide-blue-800/20">
+        {transactions.map(tx => {
+          const d = new Date(tx.timestamp)
+          return (
+            <div key={tx.id} className="py-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-gray-900 dark:text-white text-sm truncate">{tx.note || 'Без названия'}</span>
+                <span className="text-gray-900 dark:text-white text-sm font-bold whitespace-nowrap">{fmt(tx.amount)}</span>
+              </div>
+              <div className="text-gray-500 text-xs mb-1.5">
+                {d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}, {d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+              </div>
+              <select
+                value=""
+                onChange={e => { if (e.target.value) onChange({ ...tx, categoryId: e.target.value }) }}
+                className="w-full bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white text-sm p-2 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                <option value="">Выбрать категорию…</option>
+                {groups.map(g => g.cats.length > 0 && (
+                  <optgroup key={g.title} label={g.title}>
+                    {g.cats.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+          )
+        })}
       </div>
     </div>
   )

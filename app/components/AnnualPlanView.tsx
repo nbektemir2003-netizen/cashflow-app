@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { fmt, CURRENCY, MONTHS_RU_SHORT, MONTHS_RU, DEPOSIT_TOPUP_CATEGORY_ID } from '../lib/data'
+import { fmt, CURRENCY, MONTHS_RU_SHORT, MONTHS_RU, DEPOSIT_TOPUP_CATEGORY_ID, UNSORTED_CATEGORY_ID } from '../lib/data'
 import { AnnualPlan, Category, CategoryGroup } from '../lib/types'
 import { MonthlyPlans, MonthPlan, monthKey } from '../lib/storage'
 import CategoryModal from './CategoryModal'
@@ -84,7 +84,8 @@ export default function AnnualPlanView({
 
   const incomeCategories = categories.filter(c => c.group === 'income')
   const mandatoryCategories = categories.filter(c => c.group === 'mandatory')
-  const currentCategories = categories.filter(c => c.group === 'current')
+  // «Неразобранные» (автоприём из Wallet) планировать бессмысленно — в плане не показываем
+  const currentCategories = categories.filter(c => c.group === 'current' && c.id !== UNSORTED_CATEGORY_ID)
 
   const handleAmountChange = (categoryId: string, value: string) => {
     const num = parseFloat(value.replace(/\s/g, '').replace(',', '.'))

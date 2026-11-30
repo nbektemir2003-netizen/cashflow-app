@@ -31,12 +31,15 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'children', name: 'Дети', group: 'current', icon: '👶' },
   { id: 'travel', name: 'Путешествия', group: 'current', icon: '✈️' },
   { id: 'other_expense', name: 'Прочие расходы', group: 'current', icon: '📦' },
+  // Сюда падают оплаты, пришедшие автоматически из Wallet, пока вы не разнесёте их по категориям
+  { id: 'unsorted', name: 'Неразобранные', group: 'current', icon: '📥' },
 ]
 
 // Transactions in this category count as a mandatory expense (like any other),
 // but also credit the Deposit account's balance — see getAccountBalance /
 // getAccountOpeningBalance in MonthView.tsx / page.tsx.
 export const DEPOSIT_TOPUP_CATEGORY_ID = 'deposit_topup'
+export const UNSORTED_CATEGORY_ID = 'unsorted'
 
 // Legacy alias so old imports still work (used in HistoryView, ReportView)
 export const CATEGORIES = DEFAULT_CATEGORIES
