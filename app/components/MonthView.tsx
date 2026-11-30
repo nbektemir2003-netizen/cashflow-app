@@ -23,6 +23,8 @@ interface Props {
   onSetOpeningBalance: (amount: number) => void
   onAddTransfer: (t: Transfer) => void
   onSaveRecurring: (r: RecurringPayment[]) => void
+  savings: { account: Account; balance: number }[]
+  onOpenAccounts: () => void
   onPrevMonth: () => void
   onNextMonth: () => void
 }
@@ -36,7 +38,7 @@ interface AddModalState {
 
 export default function FactView({
   year, month, annualPlan, transactions, openingBalance, categories,
-  accounts, recurring,
+  accounts, recurring, savings, onOpenAccounts,
   onAddTransaction, onDeleteTransaction, onEditTransaction,
   onSetOpeningBalance, onAddTransfer, onSaveRecurring,
   onPrevMonth, onNextMonth,
@@ -242,6 +244,9 @@ export default function FactView({
         )}
       </div>
 
+      {/* Накопления (депозит): не в верхней полосе, но входят в итог */}
+      <SavingsBlock items={savings} onOpen={onOpenAccounts} />
+
       {/* Summary */}
       <div className="grid grid-cols-3 gap-2 mb-5">
         <SummaryCard label="Доходы" actual={totalIncomeActual} planned={totalIncomePlanned} gap={incomeShortfall} color="green" />
@@ -346,6 +351,31 @@ function OverspendTotals({ mandatory, current }: { mandatory: number; current: n
         <span className="text-red-400 whitespace-nowrap">{num(total)}</span>
       </div>
     </div>
+  )
+}
+
+function SavingsBlock({ items, onOpen }: { items: { account: Account; balance: number }[]; onOpen: () => void }) {
+  if (items.length === 0) return null
+  const total = items.reduce((s, i) => s + i.balance, 0)
+  return (
+    <button onClick={onOpen} className="w-full text-left mb-4 bg-gray-200 dark:bg-gray-800 rounded-xl p-3 border border-gray-300 dark:border-gray-700/50 hover:border-gray-500 transition-colors">
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-gray-600 dark:text-gray-400 text-xs font-bold">🐖 НАКОПЛЕНИЯ</span>
+        <span className="text-gray-500 text-xs">входят в итог ›</span>
+      </div>
+      {items.map(({ account, balance }) => (
+        <div key={account.id} className="flex items-center justify-between py-0.5">
+          <span className="text-gray-700 dark:text-gray-300 text-sm">{account.icon} {account.name}</span>
+          <span className={`text-sm font-bold ${balance >= 0 ? 'text-gray-900 dark:text-white' : 'text-red-400'}`}>{fmt(balance)}</span>
+        </div>
+      ))}
+      {items.length > 1 && (
+        <div className="flex items-center justify-between border-t border-gray-300 dark:border-gray-700 mt-1 pt-1">
+          <span className="text-gray-500 text-xs">Всего</span>
+          <span className="text-gray-900 dark:text-white text-sm font-bold">{fmt(total)}</span>
+        </div>
+      )}
+    </button>
   )
 }
 

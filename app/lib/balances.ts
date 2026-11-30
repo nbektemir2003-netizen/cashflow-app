@@ -37,3 +37,26 @@ export function computeAccountBalance(p: {
     : 0
   return startBalance + income - expense + tIn - tOut + depositTopUps
 }
+
+// Доходы и расходы по счёту за месяц (для карточек счетов)
+export function computeAccountFlows(p: {
+  accountId: string
+  accounts: Account[]
+  categories: Category[]
+  transactions: Transaction[]
+  year: number
+  month: number
+}): { income: number; expense: number } {
+  const { accountId, accounts, categories, transactions, year, month } = p
+  const isDefault = accounts[0]?.id === accountId
+  const incomeIds = new Set(categories.filter(c => c.group === 'income').map(c => c.id))
+  let income = 0, expense = 0
+  for (const t of transactions) {
+    const d = new Date(t.timestamp)
+    if (d.getFullYear() !== year || d.getMonth() !== month) continue
+    if (!(t.accountId === accountId || (isDefault && !t.accountId))) continue
+    if (incomeIds.has(t.categoryId)) income += t.amount
+    else expense += t.amount
+  }
+  return { income, expense }
+}

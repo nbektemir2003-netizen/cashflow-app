@@ -83,7 +83,15 @@ export async function POST(req: Request) {
   const args: Record<string, unknown> = { p_token: token, p_amount: amount, p_merchant: merchant, p_ts: ts }
   if (notificationMode) args.p_source = 'notification'
   if (isIncome) args.p_kind = 'income' // только для поступлений: расходы работают и со старой версией функции
-  const { data, error } = await db.rpc('add_wallet_transaction', args)
+  // Банк/карта для выбора счёта: у уведомлений это source (kaspi, freedom…), у Wallet — название карты
+  const bank = (notificationMode ? source : String(body.card ?? '')).trim().slice(0, 60)
+  if (bank) args.p_bank = bank
+  let { data, error } = await db.rpc('add_wallet_transaction', args)
+  // SQL ещё не обновлён (функция без p_bank) — повторяем без выбора счёта, операция не теряется
+  if (error && args.p_bank && /could not find the function|schema cache/i.test(error.message || '')) {
+    delete args.p_bank
+    ;({ data, error } = await db.rpc('add_wallet_transaction', args))
+  }
 
   if (error) {
     const msg = error.message || ''

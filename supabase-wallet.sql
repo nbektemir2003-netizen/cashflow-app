@@ -60,13 +60,15 @@ grant execute on function log_wallet_event(text, text, text, text, text) to anon
 -- из Wallet и из уведомления банка.
 drop function if exists add_wallet_transaction(text, numeric, text, bigint);
 drop function if exists add_wallet_transaction(text, numeric, text, bigint, text);
+drop function if exists add_wallet_transaction(text, numeric, text, bigint, text, text);
 create or replace function add_wallet_transaction(
   p_token text,
   p_amount numeric,
   p_merchant text,
   p_ts bigint,
   p_source text default 'wallet',
-  p_kind text default 'expense'
+  p_kind text default 'expense',
+  p_bank text default null
 ) returns text
 language plpgsql
 security definer
@@ -80,6 +82,7 @@ declare
   pfx text := case when p_source = 'notification' then 'n-' else 'w-' end;
   other_pfx text := case when p_source = 'notification' then 'w-' else 'n-' end;
   cat text := case when p_kind = 'income' then 'unsorted_income' else 'unsorted' end;
+  acc text := null;
 begin
   select user_id into uid from cashflow_api_tokens
    where token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex');
@@ -89,6 +92,18 @@ begin
 
   if p_amount is null or p_amount <= 0 or p_amount > 1000000000 then
     raise exception 'invalid amount' using errcode = '22023';
+  end if;
+
+  -- Счёт по банку: у карты в приложении указано слово из названия банка (kaspi, freedom…);
+  -- ищем карту, чьё слово встречается в названии банка/карты из уведомления или Wallet.
+  -- Не нашли — account_id остаётся пустым, и операция идёт на основную карту.
+  if coalesce(p_bank, '') <> '' then
+    select a->>'id' into acc
+      from cashflow_accounts ca, jsonb_array_elements(ca.accounts) a
+     where ca.user_id = uid
+       and coalesce(a->>'bank', '') <> ''
+       and position(lower(a->>'bank') in lower(p_bank)) > 0
+     limit 1;
   end if;
 
   -- Повтор той же команды: та же сумма и магазин в пределах 30 секунд
@@ -113,12 +128,12 @@ begin
 
   tx_id := pfx || p_ts::text || '-' || substr(md5(random()::text), 1, 8);
   insert into cashflow_transactions (id, user_id, category_id, amount, timestamp, note, account_id)
-  values (tx_id, uid, cat, p_amount, p_ts, m, null);
+  values (tx_id, uid, cat, p_amount, p_ts, m, acc);
   return tx_id;
 end;
 $$;
-revoke all on function add_wallet_transaction(text, numeric, text, bigint, text, text) from public;
-grant execute on function add_wallet_transaction(text, numeric, text, bigint, text, text) to anon, authenticated;
+revoke all on function add_wallet_transaction(text, numeric, text, bigint, text, text, text) from public;
+grant execute on function add_wallet_transaction(text, numeric, text, bigint, text, text, text) to anon, authenticated;
 
 -- Запомненные категории по магазинам (один раз разнесли магазин — дальше оплаты там попадают в ту же категорию сами)
 create table if not exists cashflow_merchant_rules (

@@ -38,7 +38,9 @@ import OnboardingModal from './components/OnboardingModal'
 import BalancesBar from './components/BalancesBar'
 import InstallHint from './components/InstallHint'
 import AutomationModal from './components/AutomationModal'
-import { computeAccountBalance } from './lib/balances'
+import AccountsModal, { AccountFormData } from './components/AccountsModal'
+import { computeAccountBalance, computeAccountFlows } from './lib/balances'
+import { isSavings, newAccountId } from './lib/accounts'
 import { MerchantRule, RuleKind, learnRule, applyRules } from './lib/merchantRules'
 
 type Tab = 'fact' | 'plan' | 'report' | 'history'
@@ -60,6 +62,7 @@ export default function Home() {
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [isLight, setIsLight] = useState(false)
   const [showAutomation, setShowAutomation] = useState(false)
+  const [showAccounts, setShowAccounts] = useState(false)
   // Момент последней локальной правки операций: сразу после неё фоновое обновление из облака пропускаем
   const lastLocalWrite = useRef(0)
 
@@ -221,7 +224,7 @@ export default function Home() {
       if (k.startsWith('bal:') && localBalances[k.slice(4)] !== undefined) finalBalances[k.slice(4)] = localBalances[k.slice(4)]
     }
     const finalCats = mergeWithDefaultCategories(pending('cats') ? localCats : (cloudCats ?? localCats))
-    const finalAccounts = cloudAccounts ?? localAccounts
+    const finalAccounts = pending('accounts') ? localAccounts : (cloudAccounts ?? localAccounts)
     const finalTransfers = cloudTransfers !== null
       ? mergeWithQueue(cloudTransfers, localTransfers, q.trUp, q.trDel)
       : localTransfers
@@ -250,6 +253,7 @@ export default function Home() {
       if (pending('cats') && await cloudSaveCategories(uid, finalCats)) queueRemove('misc', 'cats')
       if (pending('recurring') && await cloudSaveRecurring(uid, finalRecurring)) queueRemove('misc', 'recurring')
       if (pending('rules') && await cloudSaveMerchantRules(uid, finalRules)) queueRemove('misc', 'rules')
+      if (pending('accounts') && await cloudSaveAccounts(uid, finalAccounts)) queueRemove('misc', 'accounts')
       for (const k of q.misc) {
         if (k.startsWith('bal:') && finalBalances[k.slice(4)] !== undefined && await cloudSaveBalance(uid, k.slice(4), finalBalances[k.slice(4)])) queueRemove('misc', k)
       }
@@ -492,8 +496,16 @@ export default function Home() {
         .reduce((sum, a) => sum + getAccountOpeningBalance(a.id, year, month), 0)
       return getOpeningBalance(year, month) - othersTotal
     }
-    if (month === 0 && year === now.getFullYear()) {
-      return accounts.find(a => a.id === accountId)?.initialBalance || 0
+    const acc = accounts.find(a => a.id === accountId)
+    if (acc?.since) {
+      // Добавленная карта: до месяца добавления её нет, в этом месяце задан начальный остаток
+      const [sy, sm] = acc.since.split('-').map(Number)
+      const cur = year * 12 + month, start = sy * 12 + sm
+      if (cur < start) return 0
+      if (cur === start) return acc.initialBalance || 0
+    } else {
+      if (year < now.getFullYear()) return 0 // раньше уходило в бесконечную рекурсию при просмотре прошлых лет
+      if (month === 0 && year === now.getFullYear()) return acc?.initialBalance || 0
     }
     const prevMonth = month === 0 ? 11 : month - 1
     const prevYear = month === 0 ? year - 1 : year
@@ -597,6 +609,64 @@ export default function Home() {
   )
   const totalClosing = accounts.reduce((sum, a) => sum + (accountBalances[a.id] ?? 0), 0)
 
+  // Доходы/расходы по каждому счёту за выбранный месяц — для карточек счетов
+  const accountFlows = Object.fromEntries(
+    accounts.map(a => [a.id, computeAccountFlows({ accountId: a.id, accounts, categories, transactions, year: currentYear, month: currentMonth })]),
+  )
+  const savingsItems = accounts.filter(isSavings).map(a => ({ account: a, balance: accountBalances[a.id] ?? 0 }))
+
+  const commitAccounts = (next: Account[]) => {
+    setAccounts(next)
+    saveAccounts(next)
+    if (userId) {
+      queueAdd('misc', 'accounts')
+      cloudSaveAccounts(userId, next).then(ok => { if (ok) queueRemove('misc', 'accounts') })
+    }
+  }
+
+  const round2 = (n: number) => Math.round(n * 100) / 100
+
+  // Остаток счёта задаёт пользователь, остальные счета при этом не двигаются: итог всегда равен сумме счетов.
+  // Основная карта считается как «итог минус остальные», поэтому вместе с остатком другого счёта мы
+  // сдвигаем итог месяца на ту же разницу — тогда основная карта остаётся ровно такой, как была.
+  // Новая карта «живёт» с выбранного месяца.
+  const handleAddAccount = (d: AccountFormData) => {
+    const balance = round2(d.balance ?? 0)
+    const acc: Account = {
+      id: newAccountId(), name: d.name, icon: d.icon, initialBalance: balance,
+      bank: d.bank || undefined, savings: d.savings, since: monthKey(currentYear, currentMonth),
+    }
+    commitAccounts([...accounts, acc])
+    if (balance !== 0) handleSetOpeningBalance(round2(currentOpeningBalance + balance))
+  }
+
+  const handleUpdateAccount = (id: string, d: AccountFormData) => {
+    const old = accounts.find(a => a.id === id)
+    if (!old) return
+    const isMain = id === accounts[0]?.id
+    const delta = d.balance === null ? 0 : round2(d.balance - (accountBalances[id] ?? 0))
+    // Остаток линейно зависит от начального: у обычных счетов сдвигаем начальный остаток на разницу.
+    // Основная карта своего начального остатка не имеет — она двигается вместе с итогом.
+    const initial = isMain ? old.initialBalance : round2(old.initialBalance + delta)
+    commitAccounts(accounts.map(a => a.id === id
+      ? { ...a, name: d.name, icon: d.icon, bank: d.bank || undefined, savings: d.savings, initialBalance: initial }
+      : a))
+    if (delta !== 0) handleSetOpeningBalance(round2(currentOpeningBalance + delta))
+  }
+
+  // Возвращает причину отказа или null, если счёт удалён
+  const handleDeleteAccount = (id: string): string | null => {
+    if (id === accounts[0]?.id) return 'Основную карту удалить нельзя.'
+    if (id === DEPOSIT_ACCOUNT_ID) return 'Депозит нужен для категории «Депозит»: его можно переименовать, но не удалить.'
+    const used = transactions.some(t => t.accountId === id)
+      || transfers.some(t => t.fromAccountId === id || t.toAccountId === id)
+      || recurring.some(r => r.accountId === id)
+    if (used) return 'По этому счёту есть операции, поэтому удалить его нельзя. Его можно переименовать или отметить как «Накопления», чтобы убрать из верхней полосы.'
+    if (Math.abs(accountBalances[id] ?? 0) >= 0.005) return 'У счёта ненулевой остаток. Сначала переведите деньги на другой счёт или обнулите остаток, потом удаляйте.'
+    commitAccounts(accounts.filter(a => a.id !== id))
+    return null
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-white flex flex-col">
       {/* Header */}
@@ -686,7 +756,7 @@ export default function Home() {
 
         {/* Закреплённые остатки — видны при прокрутке во вкладках План / Месяц / Отчёт */}
         {activeTab !== 'history' && (
-          <BalancesBar accounts={accounts} balances={accountBalances} opening={currentOpeningBalance} closing={totalClosing} />
+          <BalancesBar accounts={accounts} balances={accountBalances} opening={currentOpeningBalance} closing={totalClosing} onOpenAccounts={() => setShowAccounts(true)} />
         )}
       </header>
 
@@ -703,6 +773,8 @@ export default function Home() {
             categories={categories}
             accounts={accounts}
             recurring={recurring}
+            savings={savingsItems}
+            onOpenAccounts={() => setShowAccounts(true)}
             onAddTransaction={handleAddTransaction}
             onDeleteTransaction={handleDeleteTransaction}
             onEditTransaction={handleEditTransaction}
@@ -738,6 +810,19 @@ export default function Home() {
           <HistoryView monthlyPlans={monthlyPlans} transactions={transactions} categories={categories} />
         )}
       </main>
+
+      {showAccounts && (
+        <AccountsModal
+          accounts={accounts}
+          balances={accountBalances}
+          flows={accountFlows}
+          monthLabel={`${MONTHS_RU[currentMonth]} ${currentYear}`}
+          onAdd={handleAddAccount}
+          onUpdate={handleUpdateAccount}
+          onDelete={handleDeleteAccount}
+          onClose={() => setShowAccounts(false)}
+        />
+      )}
 
       {showAutomation && (
         <AutomationModal
