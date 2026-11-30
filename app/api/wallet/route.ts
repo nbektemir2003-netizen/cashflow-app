@@ -61,7 +61,9 @@ export async function POST(req: Request) {
     merchant = String(body.merchant ?? body.name ?? '').trim().slice(0, 200)
     raw = `${JSON.stringify(body.amount)} · ${merchant || 'без названия'}`
     if (amount === null) {
-      await logEvent(db, token, source, raw, 'ошибка: не удалось разобрать сумму', null)
+      // Сначала ключ: иначе ручной запуск команды (▶, без суммы) выглядел бы «успешной» проверкой даже с неверным ключом
+      const valid = await logEvent(db, token, source, raw, 'ошибка: не удалось разобрать сумму', null)
+      if (valid === false) return NextResponse.json({ ok: false, error: 'Неверный ключ' }, { status: 401 })
       return NextResponse.json({ ok: false, error: `Не удалось разобрать сумму: ${JSON.stringify(body.amount)}` }, { status: 400 })
     }
   }
