@@ -17,32 +17,34 @@ export default function BalancesBar({ accounts, balances, opening, closing, onOp
   const hasSavings = accounts.some(isSavings)
   return (
     <div className="border-t border-gray-200 dark:border-gray-800">
-      <div className="max-w-lg mx-auto px-3 py-1.5">
-        <div className="flex gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: 'none' }}>
+      <div className="max-w-lg mx-auto px-3 py-2">
+        {/* Сетка в 2 колонки: цифры крупные и не обрезаются; цвет карточки — как на экране «Счета и карты» */}
+        <div className="grid grid-cols-2 gap-2">
           {cards.map(a => {
             const bal = balances[a.id] ?? 0
+            const long = fmt(bal).length > 13
             return (
               <button
                 key={a.id}
                 onClick={onOpenAccounts}
                 title="Счета: переименовать, добавить карту"
-                className="flex-1 min-w-[92px] bg-gray-200 dark:bg-gray-800 rounded-lg px-1.5 py-1 text-center border border-gray-300 dark:border-gray-700/50 hover:border-gray-500 transition-colors"
+                className={`min-w-0 text-left rounded-xl px-3 py-2 bg-gradient-to-br shadow-sm active:scale-[0.98] transition-transform ${accountStyle(a).card}`}
               >
-                <div className="text-gray-600 dark:text-gray-400 text-[10px] leading-none truncate flex items-center justify-center gap-1">
-                  <span className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${accountStyle(a).dot}`} />
-                  <span className="truncate">{a.icon} {a.name}</span>
-                </div>
-                <div className={`font-bold text-xs mt-1 whitespace-nowrap ${bal >= 0 ? 'text-gray-900 dark:text-white' : 'text-red-400'}`}>{fmt(bal)}</div>
+                <div className="text-white/80 text-xs leading-none truncate">{a.icon} {a.name}</div>
+                <div className={`font-bold mt-1.5 whitespace-nowrap tabular-nums leading-tight ${long ? 'text-[15px]' : 'text-base'} ${bal >= 0 ? 'text-white' : 'text-red-200'}`}>{fmt(bal)}</div>
               </button>
             )
           })}
-          <button
-            onClick={onOpenAccounts}
-            title="Добавить карту или счёт"
-            className="flex-shrink-0 w-8 rounded-lg border border-dashed border-gray-400 dark:border-gray-600 text-gray-500 hover:text-gray-900 dark:hover:text-white hover:border-gray-500 text-base flex items-center justify-center"
-          >＋</button>
+          {/* Кнопка «＋» занимает свободную ячейку; при чётном числе карт новую добавляют с любой карточки */}
+          {cards.length % 2 === 1 && (
+            <button
+              onClick={onOpenAccounts}
+              title="Добавить карту или счёт"
+              className="rounded-xl border border-dashed border-gray-400 dark:border-gray-600 text-gray-500 hover:text-gray-900 dark:hover:text-white hover:border-gray-500 flex items-center justify-center gap-1 text-sm min-h-[54px]"
+            >＋ <span className="text-xs">карта или счёт</span></button>
+          )}
         </div>
-        <div className="flex justify-between gap-2 text-[11px] mt-1.5 text-gray-600 dark:text-gray-400">
+        <div className="flex justify-between gap-2 text-xs mt-2 text-gray-600 dark:text-gray-400">
           <span className="whitespace-nowrap">Начальный <b className="text-gray-900 dark:text-white">{fmt(opening)}</b></span>
           <span className="whitespace-nowrap" title={hasSavings ? 'Итог по всем счетам, включая накопления' : undefined}>
             Конечный <b className={closing >= 0 ? 'text-green-400' : 'text-red-400'}>{fmt(closing)}</b>{hasSavings && <span className="text-gray-500"> *</span>}
