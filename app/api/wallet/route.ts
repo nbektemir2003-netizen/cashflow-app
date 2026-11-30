@@ -1,16 +1,24 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { parseWalletAmount } from '../../lib/walletAmount'
+import { parseNotification } from '../../lib/notificationParser'
 
 export const dynamic = 'force-dynamic'
 
-// Приём оплат из «Быстрых команд» iPhone (триггер Wallet).
-// Запрос: POST JSON { token, amount, merchant, card?, timestamp? }.
-// Ключ (token) проверяется в базе функцией add_wallet_transaction, которая и создаёт операцию
-// в категории «Неразобранные». Секретных ключей Supabase на сервере не нужно — только публичный anon-ключ.
+// Приём оплат из «Быстрых команд» iPhone. Два режима:
+//  • Wallet:        { token, amount, merchant, timestamp? }  — триггер Wallet (оплата через Apple Pay);
+//  • Уведомление:   { token, text, source? }                 — push банка (Kaspi, Freedom…), текст разбирается здесь.
+// Ключ проверяется в базе функциями add_wallet_transaction / log_wallet_event. Секретных ключей Supabase
+// на сервере не нужно — только публичный anon-ключ. Каждое событие пишется в журнал (виден в приложении).
 
 export async function GET() {
   return NextResponse.json({ ok: true, service: 'finik-wallet' })
+}
+
+async function logEvent(db: SupabaseClient, token: string, source: string, raw: string, status: string, txId: string | null): Promise<boolean | null> {
+  const { data, error } = await db.rpc('log_wallet_event', { p_token: token, p_source: source, p_raw: raw, p_status: status, p_tx_id: txId })
+  if (error) return null // журнала нет (SQL не обновлён) — не мешаем основной работе
+  return data === true
 }
 
 export async function POST(req: Request) {
@@ -25,30 +33,49 @@ export async function POST(req: Request) {
   const token = String(body.token ?? (auth.startsWith('Bearer ') ? auth.slice(7) : '')).trim()
   if (!token) return NextResponse.json({ ok: false, error: 'Не указан ключ (token)' }, { status: 401 })
 
-  const amount = parseWalletAmount(body.amount)
-  if (amount === null) {
-    return NextResponse.json({ ok: false, error: `Не удалось разобрать сумму: ${JSON.stringify(body.amount)}` }, { status: 400 })
-  }
-
-  const merchant = String(body.merchant ?? body.name ?? '').trim().slice(0, 200)
-
-  // Время оплаты: из команды (ISO-строка или миллисекунды), иначе — сейчас. Сильно «чужое» время игнорируем.
-  let ts = Date.now()
-  const raw = body.timestamp
-  const parsed = typeof raw === 'number' ? raw : typeof raw === 'string' ? Date.parse(raw) : NaN
-  if (Number.isFinite(parsed) && Math.abs(parsed - ts) < 2 * 24 * 3600 * 1000) ts = Math.round(parsed)
-
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!url || !anon) return NextResponse.json({ ok: false, error: 'Сервер не настроен' }, { status: 500 })
+  const db = createClient(url, anon, { auth: { persistSession: false } })
 
-  const supabase = createClient(url, anon, { auth: { persistSession: false } })
-  const { data, error } = await supabase.rpc('add_wallet_transaction', {
-    p_token: token,
-    p_amount: amount,
-    p_merchant: merchant,
-    p_ts: ts,
-  })
+  const text = typeof body.text === 'string' ? body.text : ''
+  const notificationMode = body.amount === undefined && text.trim() !== ''
+  const source = notificationMode ? String(body.source || 'notification').slice(0, 30) : 'wallet'
+
+  let amount: number | null
+  let merchant: string
+  let raw: string
+
+  if (notificationMode) {
+    raw = text
+    const parsed = parseNotification(text)
+    if (parsed.kind === 'ignored') {
+      const valid = await logEvent(db, token, source, raw, `пропущено: ${parsed.reason}`, null)
+      if (valid === false) return NextResponse.json({ ok: false, error: 'Неверный ключ' }, { status: 401 })
+      return NextResponse.json({ ok: true, ignored: true, reason: parsed.reason })
+    }
+    amount = parsed.amount
+    merchant = parsed.merchant
+  } else {
+    amount = parseWalletAmount(body.amount)
+    merchant = String(body.merchant ?? body.name ?? '').trim().slice(0, 200)
+    raw = `${JSON.stringify(body.amount)} · ${merchant || 'без названия'}`
+    if (amount === null) {
+      await logEvent(db, token, source, raw, 'ошибка: не удалось разобрать сумму', null)
+      return NextResponse.json({ ok: false, error: `Не удалось разобрать сумму: ${JSON.stringify(body.amount)}` }, { status: 400 })
+    }
+  }
+
+  // Время оплаты: из команды (ISO-строка или миллисекунды), иначе — сейчас. Сильно «чужое» время игнорируем.
+  let ts = Date.now()
+  const rawTs = body.timestamp
+  const parsedTs = typeof rawTs === 'number' ? rawTs : typeof rawTs === 'string' ? Date.parse(rawTs) : NaN
+  if (Number.isFinite(parsedTs) && Math.abs(parsedTs - ts) < 2 * 24 * 3600 * 1000) ts = Math.round(parsedTs)
+
+  // p_source отправляем только для уведомлений: старая 4-параметровая версия функции продолжает работать для Wallet
+  const args: Record<string, unknown> = { p_token: token, p_amount: amount, p_merchant: merchant, p_ts: ts }
+  if (notificationMode) args.p_source = 'notification'
+  const { data, error } = await db.rpc('add_wallet_transaction', args)
 
   if (error) {
     const msg = error.message || ''
@@ -56,8 +83,15 @@ export async function POST(req: Request) {
     if (/does not exist|could not find the function|schema cache/i.test(msg)) {
       return NextResponse.json({ ok: false, error: 'В Supabase не выполнен SQL для автоматизации (supabase-wallet.sql)' }, { status: 500 })
     }
+    await logEvent(db, token, source, raw, `ошибка: ${msg}`.slice(0, 190), null)
     return NextResponse.json({ ok: false, error: msg || 'Ошибка сохранения' }, { status: 500 })
   }
 
-  return NextResponse.json({ ok: true, id: data, amount, merchant })
+  // Функция возвращает id уже существующей операции, если это дубль (в id зашито время и источник «w-»/«n-»)
+  const idStr = String(data)
+  const idm = idStr.match(/^([wn])-(\d+)-/)
+  const duplicate = !!idm && (idm[1] !== (notificationMode ? 'n' : 'w') || Number(idm[2]) !== ts)
+  const label = `${amount} ₸ · ${merchant || 'без названия'}`
+  await logEvent(db, token, source, raw, duplicate ? `дубль: уже учтена · ${label}` : `создана: ${label}`, idStr)
+  return NextResponse.json({ ok: true, id: data, duplicate, amount, merchant })
 }

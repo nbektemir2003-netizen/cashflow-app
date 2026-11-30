@@ -1,0 +1,99 @@
+// Разбор текста push-уведомления банка (Kaspi, Freedom и др.), которое «Быстрые команды» присылают
+// в приложение. Формат у банков разный и может меняться, поэтому разбор осторожный: если это не похоже
+// на оплату/списание — уведомление пропускается (и видно в журнале), а не превращается в расход.
+
+export type ParsedNotification =
+  | { kind: 'expense'; amount: number; merchant: string }
+  | { kind: 'ignored'; reason: string }
+
+// Буквы без флага u (его нет в целевой сборке): русские, латинские и казахские
+const LETTER = 'A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі'
+const UPPER = 'A-ZА-ЯЁӘҒҚҢӨҰҮҺІ'
+const CURRENCY = '(?:₸|тг\\.?|тенге|тнг|kzt)'
+// «5 400,00 ₸», «5,400.00 KZT» и «₸ 5 400»
+const AMOUNT_AFTER = new RegExp(`(\\d[\\d\\s.,]*\\d|\\d)\\s*${CURRENCY}`, 'gi')
+const AMOUNT_BEFORE = new RegExp(`${CURRENCY}\\s*(\\d[\\d\\s.,]*\\d|\\d)`, 'gi')
+
+const BALANCE_WORDS = /(доступно|баланс|остаток|остатки|на счету|лимит|available|balance)/i
+const DECLINED = /(отклонен|отказ|недостаточно средств|не прошл|declined|failed|rejected)/i
+const INCOME = /(пополнени|поступлен|зачислен|кэшбэк|кешбэк|cashback|бонус|возврат|refund|начислен|перевод\s+от\b|вам\s+перевели|получен[оа]?\s+перевод|incoming|credit)/i
+const EXPENSE = /(покупк|оплат|платёж|платеж|списани|снят(?:ие|о)|вы\s+перевели|перевод\s+на\b|purchase|payment|withdraw|debit|\bqr\b)/i
+const BARE_TRANSFER = /перевод/i
+
+function toNumber(raw: string): number | null {
+  let s = raw.replace(/\s/g, '')
+  const lastComma = s.lastIndexOf(','), lastDot = s.lastIndexOf('.')
+  if (lastComma !== -1 && lastDot !== -1) {
+    const dec = lastComma > lastDot ? ',' : '.'
+    s = s.split(dec === ',' ? '.' : ',').join('').replace(dec, '.')
+  } else if (lastComma !== -1 || lastDot !== -1) {
+    const sep = lastComma !== -1 ? ',' : '.'
+    const parts = s.split(sep)
+    if (parts.length > 2 || parts[parts.length - 1].length === 3) s = parts.join('')
+    else s = parts.join('.')
+  }
+  const n = parseFloat(s)
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null
+}
+
+interface AmountHit { value: number; start: number; end: number }
+
+function findAmounts(text: string): AmountHit[] {
+  const hits: AmountHit[] = []
+  for (const re of [AMOUNT_AFTER, AMOUNT_BEFORE]) {
+    re.lastIndex = 0
+    let m: RegExpExecArray | null
+    while ((m = re.exec(text))) {
+      const v = toNumber(m[1])
+      if (v !== null) hits.push({ value: v, start: m.index, end: m.index + m[0].length })
+    }
+  }
+  return hits.sort((a, b) => a.start - b.start)
+}
+
+// Убирает из названия мусор: маски карт, даты/время, служебные слова
+function cleanMerchant(s: string): string {
+  let r = s
+    .replace(/(?:карт[аыу]?\s*)?[*•]+\s*\d{4}/gi, ' ')
+    .replace(/\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b/g, ' ')
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ')
+    .replace(new RegExp(CURRENCY, 'gi'), ' ')
+    .replace(/^\s*(?:в|на|по|at|in|to|для)\s+/i, '')
+    .replace(/^[\s:;,.\-—–]+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  r = r.replace(/[\s:;,\-—–]+$/, '')
+  // Точка в конце — это конец предложения, кроме инициала ("Айгуль К.")
+  if (r.endsWith('.') && !new RegExp(`(^|\\s)[${UPPER}]\\.$`).test(r)) r = r.replace(/\.+$/, '')
+  return r.slice(0, 60)
+}
+
+export function parseNotification(input: string): ParsedNotification {
+  const text = (input || '').replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!text) return { kind: 'ignored', reason: 'пустой текст' }
+
+  if (DECLINED.test(text)) return { kind: 'ignored', reason: 'платёж отклонён' }
+  if (INCOME.test(text)) return { kind: 'ignored', reason: 'похоже на поступление/возврат/бонус' }
+
+  const isExpense = EXPENSE.test(text)
+  if (!isExpense && BARE_TRANSFER.test(text)) return { kind: 'ignored', reason: 'перевод — неясно, входящий или исходящий' }
+  if (!isExpense) return { kind: 'ignored', reason: 'нет признаков оплаты или списания' }
+
+  // Сумма операции — первая сумма, перед которой нет слов про остаток/баланс
+  const hit = findAmounts(text).find(a => !BALANCE_WORDS.test(text.slice(Math.max(0, a.start - 14), a.start)))
+  if (!hit) return { kind: 'ignored', reason: 'не найдена сумма с валютой' }
+
+  // Название: сначала текст после суммы (до «Доступно/Баланс»), затем — между ключевым словом и суммой
+  const afterRaw = text.slice(hit.end)
+  const balIdx = afterRaw.search(BALANCE_WORDS)
+  let merchant = cleanMerchant(balIdx === -1 ? afterRaw : afterRaw.slice(0, balIdx))
+  if (!merchant) {
+    const before = text.slice(0, hit.start)
+    const kw = before.match(EXPENSE)
+    let from = kw ? (kw.index ?? 0) + kw[0].length : 0
+    while (kw && from < before.length && new RegExp(`[${LETTER}]`).test(before[from])) from++ // дочитать слово: «оплат» → «оплата»
+    const between = before.slice(from)
+    merchant = cleanMerchant(between.replace(/на\s+сумму/gi, ' '))
+  }
+  return { kind: 'expense', amount: hit.value, merchant }
+}

@@ -1,28 +1,69 @@
--- Автоматизация расходов из Apple Wallet («Быстрые команды» → адрес приложения).
--- Выполните один раз в Supabase → SQL Editor.
+-- Автоматизация расходов: Apple Wallet и push-уведомления банков («Быстрые команды» → адрес приложения).
+-- Выполните ЦЕЛИКОМ в Supabase → SQL Editor. Скрипт можно запускать повторно (безопасно).
 
 create extension if not exists pgcrypto with schema extensions;
 
--- Ключи доступа: хранится только хеш, сам ключ виден пользователю один раз в приложении
+-- Ключи доступа: хранится только хеш, сам ключ виден пользователю при создании в приложении
 create table if not exists cashflow_api_tokens (
   user_id uuid references auth.users(id) on delete cascade primary key,
   token_hash text not null,
   created_at timestamptz default now()
 );
-
 alter table cashflow_api_tokens enable row level security;
 drop policy if exists "own token" on cashflow_api_tokens;
 create policy "own token" on cashflow_api_tokens
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- Журнал приходящих событий (последние 50): что прислала команда и что с этим сделало приложение
+create table if not exists cashflow_api_log (
+  id bigserial primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz default now(),
+  source text,
+  raw text,
+  status text,
+  tx_id text
+);
+create index if not exists cashflow_api_log_user_idx on cashflow_api_log (user_id, id desc);
+alter table cashflow_api_log enable row level security;
+drop policy if exists "own log read" on cashflow_api_log;
+create policy "own log read" on cashflow_api_log for select using (auth.uid() = user_id);
+drop policy if exists "own log delete" on cashflow_api_log;
+create policy "own log delete" on cashflow_api_log for delete using (auth.uid() = user_id);
+
+-- Запись в журнал по ключу. Возвращает false, если ключ неверный.
+create or replace function log_wallet_event(
+  p_token text, p_source text, p_raw text, p_status text, p_tx_id text
+) returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare uid uuid;
+begin
+  select user_id into uid from cashflow_api_tokens
+   where token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex');
+  if uid is null then return false; end if;
+  insert into cashflow_api_log (user_id, source, raw, status, tx_id)
+  values (uid, left(p_source, 30), left(p_raw, 1000), left(p_status, 200), p_tx_id);
+  delete from cashflow_api_log
+   where user_id = uid
+     and id not in (select id from cashflow_api_log where user_id = uid order by id desc limit 50);
+  return true;
+end;
+$$;
+revoke all on function log_wallet_event(text, text, text, text, text) from public;
+grant execute on function log_wallet_event(text, text, text, text, text) to anon, authenticated;
+
 -- Принимает оплату по ключу и создаёт расход в категории "Неразобранные".
--- Вызывается серверным адресом приложения (/api/wallet) с публичным anon-ключом;
--- доступ к чужим данным невозможен: без верного ключа функция ничего не делает.
+-- Защита от дублей: одна и та же оплата может прийти дважды — из Wallet и из уведомления банка.
+drop function if exists add_wallet_transaction(text, numeric, text, bigint);
 create or replace function add_wallet_transaction(
   p_token text,
   p_amount numeric,
   p_merchant text,
-  p_ts bigint
+  p_ts bigint,
+  p_source text default 'wallet'
 ) returns text
 language plpgsql
 security definer
@@ -33,6 +74,8 @@ declare
   existing text;
   tx_id text;
   m text := nullif(left(coalesce(p_merchant, ''), 200), '');
+  pfx text := case when p_source = 'notification' then 'n-' else 'w-' end;
+  other_pfx text := case when p_source = 'notification' then 'w-' else 'n-' end;
 begin
   select user_id into uid from cashflow_api_tokens
    where token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex');
@@ -44,24 +87,28 @@ begin
     raise exception 'invalid amount' using errcode = '22023';
   end if;
 
-  -- Защита от двойного срабатывания команды: та же сумма и магазин в пределах 30 секунд
+  -- Повтор той же команды: та же сумма и магазин в пределах 30 секунд
   select id into existing from cashflow_transactions
-   where user_id = uid
-     and category_id = 'unsorted'
+   where user_id = uid and id like pfx || '%'
      and amount = p_amount
      and coalesce(note, '') = coalesce(m, '')
      and abs(timestamp - p_ts) < 30000
    limit 1;
-  if existing is not null then
-    return existing;
-  end if;
+  if existing is not null then return existing; end if;
 
-  tx_id := 'w-' || p_ts::text || '-' || substr(md5(random()::text), 1, 8);
+  -- Та же оплата, пришедшая другим путём (Wallet ↔ уведомление): та же сумма в пределах 3 минут
+  select id into existing from cashflow_transactions
+   where user_id = uid and id like other_pfx || '%'
+     and amount = p_amount
+     and abs(timestamp - p_ts) < 180000
+   limit 1;
+  if existing is not null then return existing; end if;
+
+  tx_id := pfx || p_ts::text || '-' || substr(md5(random()::text), 1, 8);
   insert into cashflow_transactions (id, user_id, category_id, amount, timestamp, note, account_id)
   values (tx_id, uid, 'unsorted', p_amount, p_ts, m, null);
   return tx_id;
 end;
 $$;
-
-revoke all on function add_wallet_transaction(text, numeric, text, bigint) from public;
-grant execute on function add_wallet_transaction(text, numeric, text, bigint) to anon, authenticated;
+revoke all on function add_wallet_transaction(text, numeric, text, bigint, text) from public;
+grant execute on function add_wallet_transaction(text, numeric, text, bigint, text) to anon, authenticated;

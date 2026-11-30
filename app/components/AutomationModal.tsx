@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { getStoredToken, createWalletToken, hasWalletToken, NO_TABLE } from '../lib/walletToken'
+import { loadWalletLog, WalletLogRow } from '../lib/walletLog'
 
 interface Props {
   userId: string | null
@@ -24,6 +25,17 @@ export default function AutomationModal({ userId, onClose }: Props) {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState<'' | 'token' | 'url'>('')
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null)
+  const [log, setLog] = useState<WalletLogRow[]>([])
+  const [logError, setLogError] = useState('')
+  const [logLoading, setLogLoading] = useState(false)
+
+  const refreshLog = async () => {
+    setLogLoading(true)
+    const res = await loadWalletLog()
+    setLog(res.rows)
+    setLogError(res.error === 'NO_TABLE' ? 'Журнал появится после обновления SQL: выполните файл supabase-wallet.sql в Supabase целиком.' : res.error || '')
+    setLogLoading(false)
+  }
 
   const endpoint = typeof window !== 'undefined' ? `${window.location.origin}/api/wallet` : '/api/wallet'
 
@@ -31,6 +43,7 @@ export default function AutomationModal({ userId, onClose }: Props) {
     if (!userId) return
     setToken(getStoredToken(userId))
     hasWalletToken(userId).then(setHasToken)
+    refreshLog()
   }, [userId])
 
   const create = async () => {
@@ -48,24 +61,34 @@ export default function AutomationModal({ userId, onClose }: Props) {
     if (await copyText(text)) { setCopied(what); setTimeout(() => setCopied(''), 1800) }
   }
 
-  const runTest = async () => {
+  const send = async (payload: Record<string, unknown>, okText: string) => {
     if (!token) return
     setBusy(true); setTest(null)
     try {
       const res = await fetch('/api/wallet', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, amount: '1,00 ₸', merchant: 'Тест из приложения', timestamp: new Date().toISOString() }),
+        body: JSON.stringify({ token, ...payload }),
       })
       const data = await res.json().catch(() => ({}))
-      setTest(res.ok && data.ok
-        ? { ok: true, text: 'Тестовая оплата 1 ₸ отправлена. Она появится в «Неразобранных» (в «Месяце»); потом её можно удалить.' }
-        : { ok: false, text: data.error || `Ошибка ${res.status}` })
+      if (res.ok && data.ok && data.ignored) setTest({ ok: false, text: `Уведомление пропущено: ${data.reason}` })
+      else if (res.ok && data.ok) setTest({ ok: true, text: okText })
+      else setTest({ ok: false, text: data.error || `Ошибка ${res.status}` })
     } catch {
       setTest({ ok: false, text: 'Нет связи с сервером' })
     }
     setBusy(false)
+    refreshLog()
   }
+
+  const runTest = () => send(
+    { amount: '1,00 ₸', merchant: 'Тест из приложения', timestamp: new Date().toISOString() },
+    'Тестовая оплата 1 ₸ отправлена. Она появится в «Неразобранных» (в «Месяце»); потом её можно удалить.',
+  )
+  const runNotificationTest = () => send(
+    { source: 'test', text: 'Покупка: 1 ₸. Тест уведомления. Доступно: 1 000 ₸' },
+    'Тестовое уведомление разобрано: оплата 1 ₸ «Тест уведомления» появится в «Неразобранных» (в «Месяце»).',
+  )
 
   const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
     <li className="flex gap-2.5">
@@ -129,7 +152,7 @@ export default function AutomationModal({ userId, onClose }: Props) {
 
               {/* 3. Команда на iPhone */}
               <div>
-                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">3. НАСТРОЙКА НА IPHONE (ОДИН РАЗ)</div>
+                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">3. APPLE PAY — ТРИГГЕР «WALLET» (НА IPHONE, ОДИН РАЗ)</div>
                 <div className="bg-yellow-900/20 border border-yellow-800/30 rounded-xl p-3 mb-3 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
                   📱 Это делается <b>не здесь, а на iPhone</b>, в приложении <b>«Команды»</b> (иконка с фиолетово-розовыми квадратами). Ключ и адрес из пунктов 1 и 2 скопируйте сюда заранее.
                 </div>
@@ -147,15 +170,69 @@ export default function AutomationModal({ userId, onClose }: Props) {
                 <div className="text-gray-500 text-xs mt-2 leading-relaxed">Названия пунктов в «Командах» могут слегка отличаться по версиям iOS. Если что-то не находится — пришлите скриншот экрана, разберёмся.</div>
               </div>
 
-              {/* 4. Проверка */}
+              {/* 4. Уведомления банка */}
               <div>
-                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">4. ПРОВЕРКА СВЯЗИ</div>
+                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">4. ОСТАЛЬНЫЕ ОПЛАТЫ — УВЕДОМЛЕНИЯ БАНКА</div>
+                <div className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed mb-2">
+                  Для оплат без Apple Pay (QR, физическая карта, переводы, онлайн). Делается так же на iPhone, отдельная автоматизация для каждого банка.
+                </div>
+                <ol className="space-y-2.5">
+                  <Step n={1}>«Команды» → «Автоматизация» → «+» → триггер <b>«Уведомление»</b> → приложение банка (<b>Kaspi.kz</b> или <b>Freedom Bank</b>) → «Далее».</Step>
+                  <Step n={2}>Действие <b>«Получить содержимое URL»</b>, тот же адрес, <b>POST</b>, тело <b>JSON</b>.</Step>
+                  <Step n={3}>Поля (текст):<br />
+                    <code className="text-xs">token</code> — ваш ключ<br />
+                    <code className="text-xs">text</code> — переменная <b>«Ввод команды»</b> (само уведомление)<br />
+                    <code className="text-xs">source</code> — слово <code className="text-xs">kaspi</code> или <code className="text-xs">freedom</code>
+                  </Step>
+                  <Step n={4}>«Запускать немедленно», «Готово».</Step>
+                </ol>
+                <div className="text-gray-500 text-xs mt-2 leading-relaxed">
+                  Приложение само отличает оплаты от рекламы, пополнений, возвратов и отклонённых платежей. Если оплата и в Wallet, и в уведомлении, она учтётся один раз. Что не распознано, видно в журнале ниже.
+                </div>
+              </div>
+
+              {/* 5. Проверка */}
+              <div>
+                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">5. ПРОВЕРКА СВЯЗИ</div>
                 <button onClick={runTest} disabled={busy || !token}
                   className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold disabled:opacity-40">
-                  Отправить тестовую оплату (1 ₸)
+                  Тест: оплата (1 ₸)
+                </button>
+                <button onClick={runNotificationTest} disabled={busy || !token}
+                  className="ml-2 px-3 py-2 rounded-xl bg-blue-600/70 hover:bg-blue-500 text-white text-xs font-bold disabled:opacity-40">
+                  Тест: уведомление банка
                 </button>
                 {!token && <div className="mt-1.5 text-gray-500 text-xs">Сначала создайте ключ (или перевыпустите), чтобы он был на этом устройстве.</div>}
                 {test && <div className={`mt-2 text-xs leading-relaxed ${test.ok ? 'text-green-400' : 'text-red-400'}`}>{test.text}</div>}
+              </div>
+
+              {/* 6. Журнал */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-gray-600 dark:text-gray-400 text-xs font-bold">6. ЖУРНАЛ (ПОСЛЕДНИЕ СОБЫТИЯ)</div>
+                  <button onClick={refreshLog} disabled={logLoading} className="text-blue-400 hover:text-blue-300 text-xs disabled:opacity-50">
+                    {logLoading ? '…' : '↻ Обновить'}
+                  </button>
+                </div>
+                {logError && <div className="text-yellow-500 text-xs leading-relaxed">{logError}</div>}
+                {!logError && log.length === 0 && <div className="text-gray-500 text-xs">Пока пусто. События появятся после первой оплаты или теста.</div>}
+                <div className="space-y-2">
+                  {log.map(r => {
+                    const st = r.status || ''
+                    const color = st.startsWith('создана') ? 'text-green-400' : st.startsWith('пропущено') || st.startsWith('дубль') ? 'text-yellow-500' : 'text-red-400'
+                    const d = new Date(r.created_at)
+                    return (
+                      <div key={r.id} className="bg-gray-200 dark:bg-gray-800 rounded-lg p-2.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-gray-500">{d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}, {d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+                          <span className="text-gray-500 uppercase text-[10px]">{r.source}</span>
+                        </div>
+                        <div className={`text-xs font-medium mt-0.5 ${color}`}>{st}</div>
+                        {r.raw && <div className="text-gray-600 dark:text-gray-400 text-xs mt-1 break-words whitespace-pre-wrap line-clamp-4">{r.raw}</div>}
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
 
               <div className="text-gray-500 text-xs leading-relaxed border-t border-gray-300 dark:border-gray-800 pt-3">
