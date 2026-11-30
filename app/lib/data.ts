@@ -8,6 +8,8 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'gifts', name: 'Подарки / премии', group: 'income', icon: '🎁' },
   { id: 'rental_income', name: 'Аренда (сдаю)', group: 'income', icon: '🏡' },
   { id: 'other_income', name: 'Другие доходы', group: 'income', icon: '💵' },
+  // Сюда падают поступления, пришедшие автоматически из уведомлений банка, пока вы не разнесёте их по категориям
+  { id: 'unsorted_income', name: 'Неразобранные доходы', group: 'income', icon: '📥' },
 
   // Обязательные расходы
   { id: 'rent', name: 'Аренда / ипотека', group: 'mandatory', icon: '🏠' },
@@ -40,6 +42,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
 // getAccountOpeningBalance in MonthView.tsx / page.tsx.
 export const DEPOSIT_TOPUP_CATEGORY_ID = 'deposit_topup'
 export const UNSORTED_CATEGORY_ID = 'unsorted'
+export const UNSORTED_INCOME_CATEGORY_ID = 'unsorted_income'
 
 // Legacy alias so old imports still work (used in HistoryView, ReportView)
 export const CATEGORIES = DEFAULT_CATEGORIES

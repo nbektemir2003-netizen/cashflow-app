@@ -55,15 +55,18 @@ $$;
 revoke all on function log_wallet_event(text, text, text, text, text) from public;
 grant execute on function log_wallet_event(text, text, text, text, text) to anon, authenticated;
 
--- Принимает оплату по ключу и создаёт расход в категории "Неразобранные".
--- Защита от дублей: одна и та же оплата может прийти дважды — из Wallet и из уведомления банка.
+-- Принимает оплату (или поступление) по ключу и создаёт операцию: расход в категории "Неразобранные",
+-- доход в "Неразобранные доходы". Защита от дублей: одна и та же оплата может прийти дважды —
+-- из Wallet и из уведомления банка.
 drop function if exists add_wallet_transaction(text, numeric, text, bigint);
+drop function if exists add_wallet_transaction(text, numeric, text, bigint, text);
 create or replace function add_wallet_transaction(
   p_token text,
   p_amount numeric,
   p_merchant text,
   p_ts bigint,
-  p_source text default 'wallet'
+  p_source text default 'wallet',
+  p_kind text default 'expense'
 ) returns text
 language plpgsql
 security definer
@@ -76,6 +79,7 @@ declare
   m text := nullif(left(coalesce(p_merchant, ''), 200), '');
   pfx text := case when p_source = 'notification' then 'n-' else 'w-' end;
   other_pfx text := case when p_source = 'notification' then 'w-' else 'n-' end;
+  cat text := case when p_kind = 'income' then 'unsorted_income' else 'unsorted' end;
 begin
   select user_id into uid from cashflow_api_tokens
    where token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex');
@@ -96,19 +100,22 @@ begin
    limit 1;
   if existing is not null then return existing; end if;
 
-  -- Та же оплата, пришедшая другим путём (Wallet ↔ уведомление): та же сумма в пределах 3 минут
-  select id into existing from cashflow_transactions
-   where user_id = uid and id like other_pfx || '%'
-     and amount = p_amount
-     and abs(timestamp - p_ts) < 180000
-   limit 1;
-  if existing is not null then return existing; end if;
+  -- Та же оплата, пришедшая другим путём (Wallet ↔ уведомление): та же сумма в пределах 3 минут.
+  -- Только для расходов: Wallet о входящих деньгах не сообщает.
+  if p_kind <> 'income' then
+    select id into existing from cashflow_transactions
+     where user_id = uid and id like other_pfx || '%'
+       and amount = p_amount
+       and abs(timestamp - p_ts) < 180000
+     limit 1;
+    if existing is not null then return existing; end if;
+  end if;
 
   tx_id := pfx || p_ts::text || '-' || substr(md5(random()::text), 1, 8);
   insert into cashflow_transactions (id, user_id, category_id, amount, timestamp, note, account_id)
-  values (tx_id, uid, 'unsorted', p_amount, p_ts, m, null);
+  values (tx_id, uid, cat, p_amount, p_ts, m, null);
   return tx_id;
 end;
 $$;
-revoke all on function add_wallet_transaction(text, numeric, text, bigint, text) from public;
-grant execute on function add_wallet_transaction(text, numeric, text, bigint, text) to anon, authenticated;
+revoke all on function add_wallet_transaction(text, numeric, text, bigint, text, text) from public;
+grant execute on function add_wallet_transaction(text, numeric, text, bigint, text, text) to anon, authenticated;

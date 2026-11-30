@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MONTHS_RU, fmt, UNSORTED_CATEGORY_ID } from '../lib/data'
+import { MONTHS_RU, fmt, UNSORTED_CATEGORY_ID, UNSORTED_INCOME_CATEGORY_ID } from '../lib/data'
 import { AnnualPlan, Transaction, Category, Account, Transfer, RecurringPayment } from '../lib/types'
 import AmountModal from './AmountModal'
 import EditTransactionModal from './EditTransactionModal'
@@ -199,9 +199,16 @@ export default function FactView({
         </div>
       )}
 
-      {/* Оплаты, пришедшие автоматически из Wallet, — разнести по категориям */}
+      {/* Оплаты и поступления, пришедшие автоматически (Wallet / уведомления банка), — разнести по категориям */}
       <UnsortedInbox
+        kind="expense"
         transactions={monthTx.filter(t => t.categoryId === UNSORTED_CATEGORY_ID).sort((a, b) => b.timestamp - a.timestamp)}
+        categories={categories}
+        onChange={onEditTransaction}
+      />
+      <UnsortedInbox
+        kind="income"
+        transactions={monthTx.filter(t => t.categoryId === UNSORTED_INCOME_CATEGORY_ID).sort((a, b) => b.timestamp - a.timestamp)}
         categories={categories}
         onChange={onEditTransaction}
       />
@@ -342,28 +349,34 @@ function OverspendTotals({ mandatory, current }: { mandatory: number; current: n
   )
 }
 
-function UnsortedInbox({ transactions, categories, onChange }: {
+function UnsortedInbox({ kind, transactions, categories, onChange }: {
+  kind: 'expense' | 'income'
   transactions: Transaction[]
   categories: Category[]
   onChange: (tx: Transaction) => void
 }) {
   if (transactions.length === 0) return null
-  const groups: { title: string; cats: Category[] }[] = [
-    { title: '🔒 Обязательные', cats: categories.filter(c => c.group === 'mandatory') },
-    { title: '🛒 Текущие', cats: categories.filter(c => c.group === 'current' && c.id !== UNSORTED_CATEGORY_ID) },
-  ]
+  const isIncome = kind === 'income'
+  const groups: { title: string; cats: Category[] }[] = isIncome
+    ? [{ title: '💰 Доходы', cats: categories.filter(c => c.group === 'income' && c.id !== UNSORTED_INCOME_CATEGORY_ID) }]
+    : [
+        { title: '🔒 Обязательные', cats: categories.filter(c => c.group === 'mandatory') },
+        { title: '🛒 Текущие', cats: categories.filter(c => c.group === 'current' && c.id !== UNSORTED_CATEGORY_ID) },
+      ]
   return (
-    <div className="mb-4 bg-blue-900/15 border border-blue-800/30 rounded-xl p-3">
-      <div className="text-blue-400 text-xs font-bold mb-1">📥 Неразобранные оплаты ({transactions.length})</div>
-      <div className="text-gray-500 text-xs mb-2">Пришли из Wallet — выберите категорию</div>
-      <div className="divide-y divide-blue-800/20">
+    <div className={`mb-4 rounded-xl p-3 border ${isIncome ? 'bg-green-900/15 border-green-800/30' : 'bg-blue-900/15 border-blue-800/30'}`}>
+      <div className={`${isIncome ? 'text-green-400' : 'text-blue-400'} text-xs font-bold mb-1`}>
+        📥 {isIncome ? 'Неразобранные поступления' : 'Неразобранные оплаты'} ({transactions.length})
+      </div>
+      <div className="text-gray-500 text-xs mb-2">Пришли автоматически — выберите категорию{isIncome ? ' дохода' : ''}</div>
+      <div className={`divide-y ${isIncome ? 'divide-green-800/20' : 'divide-blue-800/20'}`}>
         {transactions.map(tx => {
           const d = new Date(tx.timestamp)
           return (
             <div key={tx.id} className="py-2">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-gray-900 dark:text-white text-sm truncate">{tx.note || 'Без названия'}</span>
-                <span className="text-gray-900 dark:text-white text-sm font-bold whitespace-nowrap">{fmt(tx.amount)}</span>
+                <span className={`text-sm font-bold whitespace-nowrap ${isIncome ? 'text-green-400' : 'text-gray-900 dark:text-white'}`}>{isIncome ? '+' : ''}{fmt(tx.amount)}</span>
               </div>
               <div className="text-gray-500 text-xs mb-1.5">
                 {d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}, {d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}

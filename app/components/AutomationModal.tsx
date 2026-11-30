@@ -187,7 +187,7 @@ export default function AutomationModal({ userId, onClose }: Props) {
                   <Step n={4}>«Запускать немедленно», «Готово».</Step>
                 </ol>
                 <div className="text-gray-500 text-xs mt-2 leading-relaxed">
-                  Приложение само отличает оплаты от рекламы, пополнений, возвратов и отклонённых платежей. Если оплата и в Wallet, и в уведомлении, она учтётся один раз. Что не распознано, видно в журнале ниже.
+                  Приложение само отличает оплаты и поступления от рекламы, кэшбэка, возвратов и отклонённых платежей. Оплаты идут в «Неразобранные оплаты», пополнения и переводы вам в «Неразобранные поступления». Если оплата и в Wallet, и в уведомлении, она учтётся один раз. Что не распознано, видно в журнале ниже.
                 </div>
               </div>
 
@@ -219,7 +219,7 @@ export default function AutomationModal({ userId, onClose }: Props) {
                 <div className="space-y-2">
                   {log.map(r => {
                     const st = r.status || ''
-                    const color = st.startsWith('создана') ? 'text-green-400' : st.startsWith('пропущено') || st.startsWith('дубль') ? 'text-yellow-500' : 'text-red-400'
+                    const color = st.startsWith('создан') ? 'text-green-400' : st.startsWith('пропущено') || st.startsWith('дубль') ? 'text-yellow-500' : 'text-red-400'
                     const d = new Date(r.created_at)
                     return (
                       <div key={r.id} className="bg-gray-200 dark:bg-gray-800 rounded-lg p-2.5">

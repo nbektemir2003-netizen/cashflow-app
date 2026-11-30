@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { fmt, CURRENCY, MONTHS_RU_SHORT, MONTHS_RU, DEPOSIT_TOPUP_CATEGORY_ID, UNSORTED_CATEGORY_ID } from '../lib/data'
+import { fmt, CURRENCY, MONTHS_RU_SHORT, MONTHS_RU, DEPOSIT_TOPUP_CATEGORY_ID, UNSORTED_CATEGORY_ID, UNSORTED_INCOME_CATEGORY_ID } from '../lib/data'
 import { AnnualPlan, Category, CategoryGroup } from '../lib/types'
 import { MonthlyPlans, MonthPlan, monthKey } from '../lib/storage'
 import CategoryModal from './CategoryModal'
@@ -82,7 +82,7 @@ export default function AnnualPlanView({
 
   useEffect(() => () => persist(), [])
 
-  const incomeCategories = categories.filter(c => c.group === 'income')
+  const incomeCategories = categories.filter(c => c.group === 'income' && c.id !== UNSORTED_INCOME_CATEGORY_ID)
   const mandatoryCategories = categories.filter(c => c.group === 'mandatory')
   // «Неразобранные» (автоприём из Wallet) планировать бессмысленно — в плане не показываем
   const currentCategories = categories.filter(c => c.group === 'current' && c.id !== UNSORTED_CATEGORY_ID)

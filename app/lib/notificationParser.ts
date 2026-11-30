@@ -4,6 +4,7 @@
 
 export type ParsedNotification =
   | { kind: 'expense'; amount: number; merchant: string }
+  | { kind: 'income'; amount: number; merchant: string } // merchant — отправитель/источник
   | { kind: 'ignored'; reason: string }
 
 // Буквы без флага u (его нет в целевой сборке): русские, латинские и казахские
@@ -16,8 +17,12 @@ const AMOUNT_BEFORE = new RegExp(`${CURRENCY}\\s*(\\d[\\d\\s.,]*\\d|\\d)`, 'gi')
 
 const BALANCE_WORDS = /(доступно|баланс|остаток|остатки|на счету|лимит|available|balance)/i
 const DECLINED = /(отклонен|отказ|недостаточно средств|не прошл|declined|failed|rejected)/i
-const INCOME = /(пополнени|поступлен|зачислен|кэшбэк|кешбэк|cashback|бонус|возврат|refund|начислен|перевод\s+от\b|вам\s+перевели|получен[оа]?\s+перевод|incoming|credit)/i
-const EXPENSE = /(покупк|оплат|платёж|платеж|списани|снят(?:ие|о)|вы\s+перевели|перевод\s+на\b|purchase|payment|withdraw|debit|\bqr\b)/i
+// Не считаем ни расходом, ни доходом: кэшбэк, бонусы, возвраты покупок, начисления
+const NOT_MONEY = /(кэшбэк|кешбэк|cashback|бонус|возврат|refund|начислен)/i
+// Входящие деньги: «Пополнение: 100 ₸ / Рахат С.» (так Kaspi показывает входящий перевод)
+// \b в JS не работает с кириллицей, поэтому конец слова проверяем через (?=\s|[:.,;]|$)
+const INCOME = /(пополнени|поступлен|поступил|зачислен|перевод\s+от(?=\s|[:.,;]|$)|вам\s+перевели|получен[оа]?\s+перевод|incoming|credit)/i
+const EXPENSE = /(покупк|оплат|платёж|платеж|списани|снят(?:ие|о)|вы\s+перевели|перевод\s+на(?=\s|[:.,;]|$)|purchase|payment|withdraw|debit|\bqr\b)/i
 const BARE_TRANSFER = /перевод/i
 
 function toNumber(raw: string): number | null {
@@ -58,7 +63,7 @@ function cleanMerchant(s: string): string {
     .replace(/\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b/g, ' ')
     .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ')
     .replace(new RegExp(CURRENCY, 'gi'), ' ')
-    .replace(/^\s*(?:в|на|по|at|in|to|для)\s+/i, '')
+    .replace(/^\s*(?:в|на|по|от|at|in|to|from|для)\s+/i, '')
     .replace(/^[\s:;,.\-—–]+/, '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -68,16 +73,24 @@ function cleanMerchant(s: string): string {
   return r.slice(0, 60)
 }
 
-export function parseNotification(input: string): ParsedNotification {
+// source — откуда пришло ('kaspi', 'freedom'…). У Kaspi входящий перевод приходит как «Пополнение»,
+// поэтому «Перевод: …» там — исходящий и считается расходом. Для остальных банков голый «перевод»
+// пока пропускается как неясный.
+export function parseNotification(input: string, source?: string): ParsedNotification {
   const text = (input || '').replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim()
   if (!text) return { kind: 'ignored', reason: 'пустой текст' }
 
   if (DECLINED.test(text)) return { kind: 'ignored', reason: 'платёж отклонён' }
-  if (INCOME.test(text)) return { kind: 'ignored', reason: 'похоже на поступление/возврат/бонус' }
+  if (NOT_MONEY.test(text)) return { kind: 'ignored', reason: 'кэшбэк, бонус или возврат — не доход и не расход' }
 
+  // Явные слова оплаты важнее: «Оплата: пополнение мобильного» — это расход, а не доход
   const isExpense = EXPENSE.test(text)
-  if (!isExpense && BARE_TRANSFER.test(text)) return { kind: 'ignored', reason: 'перевод — неясно, входящий или исходящий' }
-  if (!isExpense) return { kind: 'ignored', reason: 'нет признаков оплаты или списания' }
+  const isIncome = !isExpense && INCOME.test(text)
+  const outgoingTransfer = !isIncome && !isExpense && BARE_TRANSFER.test(text) && /kaspi/i.test(source || '')
+  if (!isIncome && !isExpense && !outgoingTransfer && BARE_TRANSFER.test(text)) {
+    return { kind: 'ignored', reason: 'перевод — неясно, входящий или исходящий' }
+  }
+  if (!isIncome && !isExpense && !outgoingTransfer) return { kind: 'ignored', reason: 'нет признаков оплаты, списания или поступления' }
 
   // Сумма операции — первая сумма, перед которой нет слов про остаток/баланс
   const hit = findAmounts(text).find(a => !BALANCE_WORDS.test(text.slice(Math.max(0, a.start - 14), a.start)))
@@ -89,11 +102,11 @@ export function parseNotification(input: string): ParsedNotification {
   let merchant = cleanMerchant(balIdx === -1 ? afterRaw : afterRaw.slice(0, balIdx))
   if (!merchant) {
     const before = text.slice(0, hit.start)
-    const kw = before.match(EXPENSE)
+    const kw = before.match(isIncome ? INCOME : EXPENSE)
     let from = kw ? (kw.index ?? 0) + kw[0].length : 0
     while (kw && from < before.length && new RegExp(`[${LETTER}]`).test(before[from])) from++ // дочитать слово: «оплат» → «оплата»
     const between = before.slice(from)
     merchant = cleanMerchant(between.replace(/на\s+сумму/gi, ' '))
   }
-  return { kind: 'expense', amount: hit.value, merchant }
+  return { kind: isIncome ? 'income' : 'expense', amount: hit.value, merchant }
 }

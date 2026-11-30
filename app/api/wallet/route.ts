@@ -39,16 +39,18 @@ export async function POST(req: Request) {
   const db = createClient(url, anon, { auth: { persistSession: false } })
 
   const text = typeof body.text === 'string' ? body.text : ''
-  const notificationMode = body.amount === undefined && text.trim() !== ''
+  // Режим уведомления — когда есть поле text (даже пустое: ручной запуск ▶ команды без уведомления)
+  const notificationMode = body.amount === undefined && typeof body.text === 'string'
   const source = notificationMode ? String(body.source || 'notification').slice(0, 30) : 'wallet'
 
   let amount: number | null
   let merchant: string
   let raw: string
+  let isIncome = false
 
   if (notificationMode) {
     raw = text
-    const parsed = parseNotification(text)
+    const parsed = parseNotification(text, source)
     if (parsed.kind === 'ignored') {
       const valid = await logEvent(db, token, source, raw, `пропущено: ${parsed.reason}`, null)
       if (valid === false) return NextResponse.json({ ok: false, error: 'Неверный ключ' }, { status: 401 })
@@ -56,13 +58,16 @@ export async function POST(req: Request) {
     }
     amount = parsed.amount
     merchant = parsed.merchant
+    isIncome = parsed.kind === 'income'
   } else {
     amount = parseWalletAmount(body.amount)
     merchant = String(body.merchant ?? body.name ?? '').trim().slice(0, 200)
     raw = `${JSON.stringify(body.amount)} · ${merchant || 'без названия'}`
     if (amount === null) {
+      // Пустая сумма — почти всегда ручной запуск команды (▶), а не сбой: в журнале это «пропущено», а не «ошибка»
+      const empty = body.amount === undefined || body.amount === null || body.amount === ''
       // Сначала ключ: иначе ручной запуск команды (▶, без суммы) выглядел бы «успешной» проверкой даже с неверным ключом
-      const valid = await logEvent(db, token, source, raw, 'ошибка: не удалось разобрать сумму', null)
+      const valid = await logEvent(db, token, source, raw, empty ? 'пропущено: пустая сумма (ручной запуск ▶?)' : 'ошибка: не удалось разобрать сумму', null)
       if (valid === false) return NextResponse.json({ ok: false, error: 'Неверный ключ' }, { status: 401 })
       return NextResponse.json({ ok: false, error: `Не удалось разобрать сумму: ${JSON.stringify(body.amount)}` }, { status: 400 })
     }
@@ -77,6 +82,7 @@ export async function POST(req: Request) {
   // p_source отправляем только для уведомлений: старая 4-параметровая версия функции продолжает работать для Wallet
   const args: Record<string, unknown> = { p_token: token, p_amount: amount, p_merchant: merchant, p_ts: ts }
   if (notificationMode) args.p_source = 'notification'
+  if (isIncome) args.p_kind = 'income' // только для поступлений: расходы работают и со старой версией функции
   const { data, error } = await db.rpc('add_wallet_transaction', args)
 
   if (error) {
@@ -94,6 +100,7 @@ export async function POST(req: Request) {
   const idm = idStr.match(/^([wn])-(\d+)-/)
   const duplicate = !!idm && (idm[1] !== (notificationMode ? 'n' : 'w') || Number(idm[2]) !== ts)
   const label = `${amount} ₸ · ${merchant || 'без названия'}`
-  await logEvent(db, token, source, raw, duplicate ? `дубль: уже учтена · ${label}` : `создана: ${label}`, idStr)
-  return NextResponse.json({ ok: true, id: data, duplicate, amount, merchant })
+  const created = isIncome ? `создан доход: ${label}` : `создана: ${label}`
+  await logEvent(db, token, source, raw, duplicate ? `дубль: уже учтена · ${label}` : created, idStr)
+  return NextResponse.json({ ok: true, id: data, duplicate, income: isIncome, amount, merchant })
 }
