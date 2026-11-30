@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { MONTHS_RU, fmt, DEFAULT_CATEGORIES, DEPOSIT_TOPUP_CATEGORY_ID } from './lib/data'
+import { MONTHS_RU, fmt, DEFAULT_CATEGORIES, DEPOSIT_TOPUP_CATEGORY_ID, UNSORTED_CATEGORY_ID, UNSORTED_INCOME_CATEGORY_ID } from './lib/data'
 import { Transaction, AppNotification, Category, Account, Transfer, RecurringPayment } from './lib/types'
 import {
   getTransactions, saveTransactions,
@@ -13,6 +13,7 @@ import {
   getRecurring, saveRecurring,
   DEFAULT_ACCOUNTS, DEPOSIT_ACCOUNT_ID, mergeWithDefaultCategories,
   getSyncQueue, queueAdd, queueRemove, mergeWithQueue,
+  getMerchantRules, saveMerchantRules,
   MonthlyPlans, monthKey,
 } from './lib/storage'
 import {
@@ -24,6 +25,7 @@ import {
   cloudLoadAccounts, cloudSaveAccounts,
   cloudLoadTransfers, cloudSaveTransfer, cloudDeleteTransfer,
   cloudLoadRecurring, cloudSaveRecurring,
+  cloudLoadMerchantRules, cloudSaveMerchantRules,
 } from './lib/cloudStorage'
 import { supabase } from './lib/supabase'
 import FactView from './components/MonthView'
@@ -37,6 +39,7 @@ import BalancesBar from './components/BalancesBar'
 import InstallHint from './components/InstallHint'
 import AutomationModal from './components/AutomationModal'
 import { computeAccountBalance } from './lib/balances'
+import { MerchantRule, RuleKind, learnRule, applyRules } from './lib/merchantRules'
 
 type Tab = 'fact' | 'plan' | 'report' | 'history'
 type AppMode = 'checking' | 'auth' | 'app'
@@ -94,6 +97,40 @@ export default function Home() {
   const [recurring, setRecurring] = useState<RecurringPayment[]>([])
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [lastAction, setLastAction] = useState<{ type: 'transaction' | 'transfer'; id: string } | null>(null)
+  const [merchantRules, setMerchantRules] = useState<MerchantRule[]>([])
+  // Актуальные значения для фоновых обновлений (замыкания эффектов иначе видели бы устаревшие)
+  const txRef = useRef<Transaction[]>([])
+  const rulesRef = useRef<MerchantRule[]>([])
+  const catsRef = useRef<Category[]>(DEFAULT_CATEGORIES)
+  txRef.current = transactions
+  rulesRef.current = merchantRules
+  catsRef.current = categories
+
+  // Запомненные категории по магазинам: сохраняем локально и в облаке
+  const persistRules = (rules: MerchantRule[]) => {
+    setMerchantRules(rules)
+    rulesRef.current = rules
+    saveMerchantRules(rules)
+    if (userId) {
+      queueAdd('misc', 'rules')
+      cloudSaveMerchantRules(userId, rules).then(ok => { if (ok) queueRemove('misc', 'rules') })
+    }
+  }
+
+  // Неразобранные операции с известным магазином получают запомненную категорию
+  const autoCategorize = (list: Transaction[], rules: MerchantRule[], cats: Category[], uid: string | null): Transaction[] => {
+    const { txs, changed } = applyRules(list, rules, cats)
+    if (changed.length > 0) {
+      lastLocalWrite.current = Date.now()
+      if (uid) {
+        for (const t of changed) {
+          queueAdd('txUp', t.id)
+          cloudUpdateTransaction(uid, t).then(ok => { if (ok) queueRemove('txUp', t.id) })
+        }
+      }
+    }
+    return txs
+  }
 
   useEffect(() => {
     const init = async () => {
@@ -130,12 +167,12 @@ export default function Home() {
       const cloudTx = await cloudLoadTransactions(userId)
       if (stopped || cloudTx === null) return
       const q = getSyncQueue()
-      setTransactions(prev => {
-        const merged = mergeWithQueue(cloudTx, prev, q.txUp, q.txDel)
-        if (sig(merged) === sig(prev)) return prev
-        saveTransactions(merged)
-        return merged
-      })
+      const prev = txRef.current
+      const merged = mergeWithQueue(cloudTx, prev, q.txUp, q.txDel)
+      const next = autoCategorize(merged, rulesRef.current, catsRef.current, userId)
+      if (sig(next) === sig(prev)) return
+      saveTransactions(next)
+      setTransactions(next)
     }
     const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
     document.addEventListener('visibilitychange', onVisible)
@@ -155,8 +192,9 @@ export default function Home() {
     const localAccounts = getAccounts()
     const localTransfers = getTransfers()
     const localRecurring = getRecurring()
+    const localRules = getMerchantRules()
 
-    const [cloudPlans, cloudTx, cloudBalances, cloudCats, cloudAccounts, cloudTransfers, cloudRecurring] = await Promise.all([
+    const [cloudPlans, cloudTx, cloudBalances, cloudCats, cloudAccounts, cloudTransfers, cloudRecurring, cloudRules] = await Promise.all([
       cloudLoadPlan(uid),
       cloudLoadTransactions(uid),
       cloudLoadBalances(uid),
@@ -164,6 +202,7 @@ export default function Home() {
       cloudLoadAccounts(uid),
       cloudLoadTransfers(uid),
       cloudLoadRecurring(uid),
+      cloudLoadMerchantRules(uid),
     ])
 
     // Изменения, которые не дошли до облака, имеют приоритет над облачными данными —
@@ -187,11 +226,13 @@ export default function Home() {
       ? mergeWithQueue(cloudTransfers, localTransfers, q.trUp, q.trDel)
       : localTransfers
     const finalRecurring = pending('recurring') ? localRecurring : (cloudRecurring ?? localRecurring)
+    const finalRules = pending('rules') ? localRules : (cloudRules ?? localRules)
 
     if (!cloudPlans && Object.keys(localPlans).length > 0) await cloudSavePlan(uid, localPlans)
     if (!cloudCats || finalCats.length !== cloudCats.length) await cloudSaveCategories(uid, finalCats)
     if (!cloudAccounts) await cloudSaveAccounts(uid, finalAccounts)
     if (!cloudRecurring) await cloudSaveRecurring(uid, finalRecurring)
+    if (!cloudRules && localRules.length > 0) await cloudSaveMerchantRules(uid, localRules)
 
     // Повторно отправляем то, что не дошло в прошлый раз
     void (async () => {
@@ -208,13 +249,17 @@ export default function Home() {
       if (pending('plans') && await cloudSavePlan(uid, finalPlans)) queueRemove('misc', 'plans')
       if (pending('cats') && await cloudSaveCategories(uid, finalCats)) queueRemove('misc', 'cats')
       if (pending('recurring') && await cloudSaveRecurring(uid, finalRecurring)) queueRemove('misc', 'recurring')
+      if (pending('rules') && await cloudSaveMerchantRules(uid, finalRules)) queueRemove('misc', 'rules')
       for (const k of q.misc) {
         if (k.startsWith('bal:') && finalBalances[k.slice(4)] !== undefined && await cloudSaveBalance(uid, k.slice(4), finalBalances[k.slice(4)])) queueRemove('misc', k)
       }
     })()
 
     setMonthlyPlans(finalPlans)
-    setTransactions(finalTx)
+    const categorizedTx = autoCategorize(finalTx, finalRules, finalCats, uid)
+    setTransactions(categorizedTx)
+    setMerchantRules(finalRules)
+    saveMerchantRules(finalRules)
     setOpeningBalances(finalBalances)
     setCategories(finalCats)
     setAccounts(finalAccounts)
@@ -222,7 +267,7 @@ export default function Home() {
     setRecurring(finalRecurring)
 
     saveMonthlyPlans(finalPlans)
-    saveTransactions(finalTx)
+    saveTransactions(categorizedTx)
     saveOpeningBalances(finalBalances)
     saveStoredCategories(finalCats)
     saveAccounts(finalAccounts)
@@ -245,6 +290,7 @@ export default function Home() {
     setAccounts(getAccounts())
     setTransfers(getTransfers())
     setRecurring(getRecurring())
+    setMerchantRules(getMerchantRules())
     setAppMode('app')
   }, [])
 
@@ -325,14 +371,32 @@ export default function Home() {
 
   const handleEditTransaction = useCallback(async (tx: Transaction) => {
     lastLocalWrite.current = Date.now()
-    const updated = transactions.map(t => t.id === tx.id ? tx : t)
+    const prev = transactions.find(t => t.id === tx.id)
+    let updated = transactions.map(t => t.id === tx.id ? tx : t)
+
+    // Запоминаем магазин, если автоматическую оплату/поступление отнесли к реальной категории
+    // (в том числе исправили ранее запомненную): остальные такие же неразобранные разнесутся сразу.
+    const isAuto = /^[wn]-/.test(tx.id)
+    const toReal = tx.categoryId !== UNSORTED_CATEGORY_ID && tx.categoryId !== UNSORTED_INCOME_CATEGORY_ID
+    if (prev && isAuto && toReal && prev.categoryId !== tx.categoryId && tx.note) {
+      const cat = categories.find(c => c.id === tx.categoryId)
+      if (cat) {
+        const kind: RuleKind = cat.group === 'income' ? 'income' : 'expense'
+        const rules = learnRule(merchantRules, tx.note, tx.categoryId, kind)
+        if (rules !== merchantRules) {
+          persistRules(rules)
+          updated = autoCategorize(updated, rules, categories, userId)
+        }
+      }
+    }
+
     setTransactions(updated)
     saveTransactions(updated)
     if (userId) {
       queueAdd('txUp', tx.id)
       cloudUpdateTransaction(userId, tx).then(ok => { if (ok) queueRemove('txUp', tx.id) })
     }
-  }, [transactions, userId])
+  }, [transactions, userId, categories, merchantRules])
 
   const handleAddTransfer = useCallback(async (t: Transfer) => {
     const updated = [...transfers, t]
@@ -675,7 +739,15 @@ export default function Home() {
         )}
       </main>
 
-      {showAutomation && <AutomationModal userId={userId} onClose={() => setShowAutomation(false)} />}
+      {showAutomation && (
+        <AutomationModal
+          userId={userId}
+          rules={merchantRules}
+          categories={categories}
+          onDeleteRule={(key, kind) => persistRules(merchantRules.filter(r => !(r.key === key && r.kind === kind)))}
+          onClose={() => setShowAutomation(false)}
+        />
+      )}
 
       {/* Onboarding */}
       {showOnboarding && (

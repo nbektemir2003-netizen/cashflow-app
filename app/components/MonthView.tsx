@@ -368,7 +368,7 @@ function UnsortedInbox({ kind, transactions, categories, onChange }: {
       <div className={`${isIncome ? 'text-green-400' : 'text-blue-400'} text-xs font-bold mb-1`}>
         📥 {isIncome ? 'Неразобранные поступления' : 'Неразобранные оплаты'} ({transactions.length})
       </div>
-      <div className="text-gray-500 text-xs mb-2">Пришли автоматически — выберите категорию{isIncome ? ' дохода' : ''}</div>
+      <div className="text-gray-500 text-xs mb-2">Пришли автоматически — выберите категорию{isIncome ? ' дохода' : ''}: {isIncome ? 'отправитель' : 'магазин'} запомнится</div>
       <div className={`divide-y ${isIncome ? 'divide-green-800/20' : 'divide-blue-800/20'}`}>
         {transactions.map(tx => {
           const d = new Date(tx.timestamp)

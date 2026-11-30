@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { AnnualPlan, Transaction, Category, Account, Transfer, RecurringPayment } from './types'
 import { MonthlyPlans } from './storage'
+import type { MerchantRule } from './merchantRules'
 
 // Раньше ошибки сохранения в облако игнорировались — расход "добавлялся", а после
 // обновления страницы пропадал. Теперь ошибка логируется и показывается пользователю.
@@ -184,4 +185,19 @@ export async function cloudLoadRecurring(userId: string): Promise<RecurringPayme
 export async function cloudSaveRecurring(userId: string, payments: RecurringPayment[]): Promise<boolean> {
   const { error } = await supabase.from('cashflow_recurring').upsert({ user_id: userId, payments })
   return reportError('повторяющиеся платежи', error)
+}
+
+// Запомненные категории по магазинам. Если таблицы ещё нет (SQL не выполнен) — работаем только локально, без тревожных ошибок.
+export async function cloudLoadMerchantRules(userId: string): Promise<MerchantRule[] | null> {
+  const { data, error } = await supabase.from('cashflow_merchant_rules').select('rules').eq('user_id', userId).maybeSingle()
+  if (error || !data) return null
+  return data.rules as MerchantRule[]
+}
+export async function cloudSaveMerchantRules(userId: string, rules: MerchantRule[]): Promise<boolean> {
+  const { error } = await supabase.from('cashflow_merchant_rules').upsert({ user_id: userId, rules })
+  if (error && /does not exist|schema cache|relation/i.test(error.message)) {
+    console.warn('[cloud] таблицы cashflow_merchant_rules нет — правила магазинов хранятся только на этом устройстве')
+    return true // не копим в очереди: без таблицы синхронизировать нечего
+  }
+  return reportError('запомненные магазины', error)
 }

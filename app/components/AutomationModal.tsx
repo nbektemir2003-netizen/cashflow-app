@@ -3,9 +3,14 @@
 import { useEffect, useState } from 'react'
 import { getStoredToken, createWalletToken, hasWalletToken, NO_TABLE } from '../lib/walletToken'
 import { loadWalletLog, WalletLogRow } from '../lib/walletLog'
+import { MerchantRule, RuleKind } from '../lib/merchantRules'
+import { Category } from '../lib/types'
 
 interface Props {
   userId: string | null
+  rules: MerchantRule[]
+  categories: Category[]
+  onDeleteRule: (key: string, kind: RuleKind) => void
   onClose: () => void
 }
 
@@ -18,7 +23,7 @@ async function copyText(text: string): Promise<boolean> {
   } catch { return false }
 }
 
-export default function AutomationModal({ userId, onClose }: Props) {
+export default function AutomationModal({ userId, rules, categories, onDeleteRule, onClose }: Props) {
   const [hasToken, setHasToken] = useState<boolean | null>(null)
   const [token, setToken] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -233,6 +238,34 @@ export default function AutomationModal({ userId, onClose }: Props) {
                     )
                   })}
                 </div>
+              </div>
+
+              {/* 7. Запомненные магазины */}
+              <div>
+                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">7. ЗАПОМНЕННЫЕ МАГАЗИНЫ</div>
+                {rules.length === 0 ? (
+                  <div className="text-gray-500 text-xs leading-relaxed">
+                    Пока пусто. Выберите категорию для оплаты в «Неразобранных» — магазин запомнится, и следующие оплаты там попадут в эту категорию сами.
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {[...rules].sort((a, b) => a.name.localeCompare(b.name)).map(r => {
+                      const cat = categories.find(c => c.id === r.category)
+                      return (
+                        <div key={r.kind + r.key} className="flex items-center gap-2 bg-gray-200 dark:bg-gray-800 rounded-lg px-2.5 py-2">
+                          <div className="flex-1 min-w-0">
+                            <div className="text-gray-900 dark:text-white text-sm truncate">{r.name}</div>
+                            <div className="text-gray-500 text-xs truncate">
+                              {r.kind === 'income' ? '💰 доход' : '🛒 расход'} → {cat ? `${cat.icon} ${cat.name}` : 'категория удалена'}
+                            </div>
+                          </div>
+                          <button onClick={() => onDeleteRule(r.key, r.kind)} title="Забыть этот магазин"
+                            className="text-gray-500 hover:text-red-400 w-7 h-7 flex items-center justify-center rounded-full">✕</button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="text-gray-500 text-xs leading-relaxed border-t border-gray-300 dark:border-gray-800 pt-3">

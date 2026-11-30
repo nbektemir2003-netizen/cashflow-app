@@ -119,3 +119,13 @@ end;
 $$;
 revoke all on function add_wallet_transaction(text, numeric, text, bigint, text, text) from public;
 grant execute on function add_wallet_transaction(text, numeric, text, bigint, text, text) to anon, authenticated;
+
+-- Запомненные категории по магазинам (один раз разнесли магазин — дальше оплаты там попадают в ту же категорию сами)
+create table if not exists cashflow_merchant_rules (
+  user_id uuid references auth.users(id) on delete cascade primary key,
+  rules jsonb not null default '[]'
+);
+alter table cashflow_merchant_rules enable row level security;
+drop policy if exists "own data only" on cashflow_merchant_rules;
+create policy "own data only" on cashflow_merchant_rules
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);

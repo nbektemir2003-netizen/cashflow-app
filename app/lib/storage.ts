@@ -1,5 +1,6 @@
 import { AnnualPlan, Transaction, Category, Account, Transfer, RecurringPayment } from './types'
 import { DEFAULT_CATEGORIES } from './data'
+import type { MerchantRule } from './merchantRules'
 
 // Запись в localStorage может бросить исключение (приватный режим, переполнение, запрет
 // сайтовых данных). Раньше это обрывало обработчик ДО отправки в облако: сумма на экране
@@ -214,4 +215,19 @@ export function mergeWithQueue<T extends { id: string }>(cloud: T[], local: T[],
   for (const x of local) if (up.includes(x.id)) map.set(x.id, x)
   for (const id of del) map.delete(id)
   return Array.from(map.values())
+}
+
+// Запомненные категории по магазинам (см. merchantRules.ts)
+const MERCHANT_RULES_KEY = 'cashflow_merchant_rules'
+
+export function getMerchantRules(): MerchantRule[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const data = localStorage.getItem(MERCHANT_RULES_KEY)
+    return data ? JSON.parse(data) : []
+  } catch { return [] }
+}
+
+export function saveMerchantRules(rules: MerchantRule[]): void {
+  safeSet(MERCHANT_RULES_KEY, JSON.stringify(rules))
 }
