@@ -126,6 +126,18 @@ begin
     if existing is not null then return existing; end if;
   end if;
 
+  -- Проезд Onay: push Onay (без суммы, тариф) и «Покупка ONAY.KZ» из Kaspi — одна и та же поездка,
+  -- если сумма совпала в пределах 3 минут. Названия у них разные, поэтому ищем по слову onay.
+  if p_kind <> 'income' and m ilike '%onay%' then
+    select id into existing from cashflow_transactions
+     where user_id = uid and id like 'n-%'
+       and amount = p_amount
+       and coalesce(note, '') ilike '%onay%'
+       and abs(timestamp - p_ts) < 180000
+     limit 1;
+    if existing is not null then return existing; end if;
+  end if;
+
   tx_id := pfx || p_ts::text || '-' || substr(md5(random()::text), 1, 8);
   insert into cashflow_transactions (id, user_id, category_id, amount, timestamp, note, account_id)
   values (tx_id, uid, cat, p_amount, p_ts, m, acc);

@@ -73,12 +73,22 @@ function cleanMerchant(s: string): string {
   return r.slice(0, 60)
 }
 
+// Проезд по QR в Onay: push приходит без суммы («Билет Onay. Оплата проезда»), а Kaspi об оплате по QR
+// уведомление на экран не присылает. Записываем фиксированный тариф. Если Onay начнёт писать сумму,
+// сработает обычный разбор ниже и возьмёт её из текста.
+export const ONAY_FARE = 120
+const ONAY_RIDE = /onay[\s\S]*оплата\s+проезда|оплата\s+проезда[\s\S]*onay/i
+
 // source — откуда пришло ('kaspi', 'freedom'…). У Kaspi входящий перевод приходит как «Пополнение»,
 // поэтому «Перевод: …» там — исходящий и считается расходом. Для остальных банков голый «перевод»
 // пока пропускается как неясный.
 export function parseNotification(input: string, source?: string): ParsedNotification {
   const text = (input || '').replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim()
   if (!text) return { kind: 'ignored', reason: 'пустой текст' }
+
+  if (ONAY_RIDE.test(text) && !DECLINED.test(text) && findAmounts(text).length === 0) {
+    return { kind: 'expense', amount: ONAY_FARE, merchant: 'Onay · проезд' }
+  }
 
   if (DECLINED.test(text)) return { kind: 'ignored', reason: 'платёж отклонён' }
   if (NOT_MONEY.test(text)) return { kind: 'ignored', reason: 'кэшбэк, бонус или возврат — не доход и не расход' }
