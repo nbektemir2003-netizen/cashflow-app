@@ -22,10 +22,10 @@ const NOT_MONEY = /(кэшбэк|кешбэк|cashback|бонус|возврат
 // Входящие деньги: «Пополнение: 100 ₸ / Рахат С.» (так Kaspi показывает входящий перевод)
 // \b в JS не работает с кириллицей, поэтому конец слова проверяем через (?=\s|[:.,;]|$)
 const INCOME = /(пополнени|поступлен|поступил|зачислен|перевод\s+от(?=\s|[:.,;]|$)|вам\s+перевели|получен[оа]?\s+перевод|перевод\s+получен|вы\s+получили|входящ|incoming|credit)/i
-const EXPENSE = /(покупк|оплат|платёж|платеж|списани|снят(?:ие|о)|вы\s+перевели|перевод\s+на(?=\s|[:.,;]|$)|purchase|payment|withdraw|debit|\bqr\b)/i
+const EXPENSE = /(покупк|оплат|платёж|платеж|списан|снят(?:ие|о)|вы\s+перевели|перевод\s+на(?=\s|[:.,;]|$)|purchase|payment|withdraw|debit|\bqr\b)/i
 const BARE_TRANSFER = /перевод/i
 // Не трата денег: перекладывание между своими счетами и реклама переводов
-const OWN_TRANSFER = /между\s+(?:своими\s+)?счетами|на\s+сво[йю]\s+(?:сч[её]т|карт)|без\s+комисси/i
+const OWN_TRANSFER = /между\s+(?:своими\s+)?счетами|на\s+сво[йю]\s+(?:сч[её]т|карт)|переводы[^.]*без\s+комисси|без\s+комисси[^.]*переводы/i
 
 function toNumber(raw: string): number | null {
   let s = raw.replace(/\s/g, '')
@@ -69,7 +69,7 @@ function cleanMerchant(s: string): string {
     .replace(/^[\s:;,.\-—–]+/, '')
     .replace(/\s+/g, ' ')
     .trim()
-  r = r.replace(/[\s:;,\-—–]+$/, '')
+  r = r.replace(/[\s:;,+\-−—–]+$/, '')
   // Точка в конце — это конец предложения, кроме инициала ("Айгуль К.")
   if (r.endsWith('.') && !new RegExp(`(^|\\s)[${UPPER}]\\.$`).test(r)) r = r.replace(/\.+$/, '')
   return r.slice(0, 60)
@@ -94,15 +94,18 @@ export function parseNotification(input: string): ParsedNotification {
   if (DECLINED.test(text)) return { kind: 'ignored', reason: 'платёж отклонён' }
   if (NOT_MONEY.test(text)) return { kind: 'ignored', reason: 'кэшбэк, бонус или возврат — не доход и не расход' }
 
-  // Явные слова оплаты важнее: «Оплата: пополнение мобильного» — это расход, а не доход
-  const isExpense = EXPENSE.test(text)
-  const isIncome = !isExpense && INCOME.test(text)
-  const outgoingTransfer = !isIncome && !isExpense && BARE_TRANSFER.test(text)
-  if (outgoingTransfer && OWN_TRANSFER.test(text)) return { kind: 'ignored', reason: 'перевод между своими счетами или реклама' }
-  if (!isIncome && !isExpense && !outgoingTransfer) return { kind: 'ignored', reason: 'нет признаков оплаты, списания или поступления' }
-
   // Сумма операции — первая сумма, перед которой нет слов про остаток/баланс
   const hit = findAmounts(text).find(a => !BALANCE_WORDS.test(text.slice(Math.max(0, a.start - 14), a.start)))
+  // Знак вплотную к сумме надёжнее слов: Freedom пишет «Перевод Имя / -500 ₸ / … Списано с SuperCard»
+  const sign = hit ? text.slice(0, hit.start).match(/(?:^|\s)([+\-−–])$/)?.[1] : undefined
+
+  // Явные слова оплаты важнее: «Оплата: пополнение мобильного» — это расход, а не доход
+  const saysExpense = EXPENSE.test(text)
+  const isExpense = sign ? sign !== '+' : saysExpense
+  const isIncome = sign ? sign === '+' : !saysExpense && INCOME.test(text)
+  const isTransfer = BARE_TRANSFER.test(text)
+  if (isTransfer && OWN_TRANSFER.test(text)) return { kind: 'ignored', reason: 'перевод между своими счетами или реклама' }
+  if (!isIncome && !isExpense && !isTransfer) return { kind: 'ignored', reason: 'нет признаков оплаты, списания или поступления' }
   if (!hit) return { kind: 'ignored', reason: 'не найдена сумма с валютой' }
 
   // Название: сначала текст после суммы (до «Доступно/Баланс»), затем — между ключевым словом и суммой
@@ -117,5 +120,6 @@ export function parseNotification(input: string): ParsedNotification {
     const between = before.slice(from)
     merchant = cleanMerchant(between.replace(/на\s+сумму/gi, ' '))
   }
+  merchant = merchant.replace(/^перевод(?:\s+|$)/i, '')
   return { kind: isIncome ? 'income' : 'expense', amount: hit.value, merchant }
 }
