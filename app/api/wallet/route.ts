@@ -50,7 +50,7 @@ export async function POST(req: Request) {
 
   if (notificationMode) {
     raw = text
-    const parsed = parseNotification(text, source)
+    const parsed = parseNotification(text)
     if (parsed.kind === 'ignored') {
       const valid = await logEvent(db, token, source, raw, `пропущено: ${parsed.reason}`, null)
       if (valid === false) return NextResponse.json({ ok: false, error: 'Неверный ключ' }, { status: 401 })

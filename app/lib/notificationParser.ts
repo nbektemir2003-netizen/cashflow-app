@@ -21,9 +21,11 @@ const DECLINED = /(отклонен|отказ|недостаточно сред
 const NOT_MONEY = /(кэшбэк|кешбэк|cashback|бонус|возврат|refund|начислен)/i
 // Входящие деньги: «Пополнение: 100 ₸ / Рахат С.» (так Kaspi показывает входящий перевод)
 // \b в JS не работает с кириллицей, поэтому конец слова проверяем через (?=\s|[:.,;]|$)
-const INCOME = /(пополнени|поступлен|поступил|зачислен|перевод\s+от(?=\s|[:.,;]|$)|вам\s+перевели|получен[оа]?\s+перевод|incoming|credit)/i
+const INCOME = /(пополнени|поступлен|поступил|зачислен|перевод\s+от(?=\s|[:.,;]|$)|вам\s+перевели|получен[оа]?\s+перевод|перевод\s+получен|вы\s+получили|входящ|incoming|credit)/i
 const EXPENSE = /(покупк|оплат|платёж|платеж|списани|снят(?:ие|о)|вы\s+перевели|перевод\s+на(?=\s|[:.,;]|$)|purchase|payment|withdraw|debit|\bqr\b)/i
 const BARE_TRANSFER = /перевод/i
+// Не трата денег: перекладывание между своими счетами и реклама переводов
+const OWN_TRANSFER = /между\s+(?:своими\s+)?счетами|на\s+сво[йю]\s+(?:сч[её]т|карт)|без\s+комисси/i
 
 function toNumber(raw: string): number | null {
   let s = raw.replace(/\s/g, '')
@@ -79,10 +81,9 @@ function cleanMerchant(s: string): string {
 export const ONAY_FARE = 120
 const ONAY_RIDE = /onay[\s\S]*оплата\s+проезда|оплата\s+проезда[\s\S]*onay/i
 
-// source — откуда пришло ('kaspi', 'freedom'…). У Kaspi входящий перевод приходит как «Пополнение»,
-// поэтому «Перевод: …» там — исходящий и считается расходом. Для остальных банков голый «перевод»
-// пока пропускается как неясный.
-export function parseNotification(input: string, source?: string): ParsedNotification {
+// «Перевод» без других слов — исходящий (расход) у любого банка. Входящие банки называют иначе:
+// «Пополнение», «Поступление», «Перевод от…», «Вам перевели» (см. INCOME).
+export function parseNotification(input: string): ParsedNotification {
   const text = (input || '').replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim()
   if (!text) return { kind: 'ignored', reason: 'пустой текст' }
 
@@ -96,10 +97,8 @@ export function parseNotification(input: string, source?: string): ParsedNotific
   // Явные слова оплаты важнее: «Оплата: пополнение мобильного» — это расход, а не доход
   const isExpense = EXPENSE.test(text)
   const isIncome = !isExpense && INCOME.test(text)
-  const outgoingTransfer = !isIncome && !isExpense && BARE_TRANSFER.test(text) && /kaspi/i.test(source || '')
-  if (!isIncome && !isExpense && !outgoingTransfer && BARE_TRANSFER.test(text)) {
-    return { kind: 'ignored', reason: 'перевод — неясно, входящий или исходящий' }
-  }
+  const outgoingTransfer = !isIncome && !isExpense && BARE_TRANSFER.test(text)
+  if (outgoingTransfer && OWN_TRANSFER.test(text)) return { kind: 'ignored', reason: 'перевод между своими счетами или реклама' }
   if (!isIncome && !isExpense && !outgoingTransfer) return { kind: 'ignored', reason: 'нет признаков оплаты, списания или поступления' }
 
   // Сумма операции — первая сумма, перед которой нет слов про остаток/баланс
