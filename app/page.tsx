@@ -37,6 +37,7 @@ import OnboardingModal from './components/OnboardingModal'
 import SideMenu from './components/SideMenu'
 import QuickAddModal from './components/QuickAddModal'
 import { Glyph, IconTile } from './components/Icon'
+import { Nunito } from 'next/font/google'
 import { loadWalletLog, WalletLogRow } from './lib/walletLog'
 import { findBankMismatches } from './lib/reconcile'
 import TransferModal from './components/TransferModal'
@@ -50,6 +51,9 @@ import { MerchantRule, RuleKind, learnRule, applyRules } from './lib/merchantRul
 
 type Tab = 'fact' | 'plan' | 'history'
 type AppMode = 'checking' | 'auth' | 'app'
+
+// Мягкий округлый шрифт для названия в шапке (скачивается при сборке и хранится на нашем сайте)
+const titleFont = Nunito({ subsets: ['latin', 'cyrillic'], weight: ['600', '800'] })
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'fact', label: 'Месяц', icon: 'calendar' },
@@ -694,25 +698,26 @@ export default function Home() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-white flex flex-col">
       {/* Header */}
       <header className="bg-gray-100 dark:bg-gray-900/95 border-b border-gray-200 dark:border-gray-800 backdrop-blur-sm sticky top-0 z-20">
-        <div className="max-w-lg mx-auto px-4 py-2.5 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowMenu(true)}
-              aria-label="Открыть меню"
-              className="w-9 h-9 -ml-1 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-700 flex items-center justify-center text-xl"
-            >☰</button>
-            <div className="leading-tight">
-              <div className="text-gray-900 dark:text-white font-bold text-lg tracking-tight">Финик</div>
-              <div className="text-gray-500 text-xs">{TABS.find(t => t.key === activeTab)?.label}</div>
+        {/* Три колонки равной ширины по краям — название всегда ровно по середине */}
+        <div className="max-w-lg mx-auto px-4 py-2.5 grid grid-cols-[2.25rem_1fr_2.25rem] items-center gap-2">
+          <button
+            onClick={() => setShowMenu(true)}
+            aria-label="Открыть меню"
+            className="w-9 h-9 -ml-1 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-700 flex items-center justify-center text-xl"
+          >☰</button>
+          <div className={`${titleFont.className} text-center leading-tight`}>
+            <div className="text-gray-900 dark:text-white font-extrabold text-[22px]">Финик</div>
+            <div className="text-gray-500 text-sm font-semibold">
+              {TABS.find(t => t.key === activeTab)?.label}
+              {syncing && <span className="text-xs text-blue-400 animate-pulse ml-1.5">↑ синхр.</span>}
             </div>
-            {syncing && <span className="text-xs text-blue-400 animate-pulse">↑ синхр.</span>}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex justify-end">
             {lastAction && (
               <button
                 onClick={handleUndo}
                 title="Отменить последнее действие"
-                className="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-700 hover:bg-yellow-800/50 text-gray-700 dark:text-gray-300 hover:text-yellow-300 flex items-center justify-center text-sm transition-colors"
+                className="w-9 h-9 rounded-full bg-gray-300 dark:bg-gray-700 hover:bg-yellow-800/50 text-gray-700 dark:text-gray-300 hover:text-yellow-300 flex items-center justify-center text-sm transition-colors"
               >
                 <Glyph name="undo" className="w-5 h-5" />
               </button>
