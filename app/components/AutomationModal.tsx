@@ -5,6 +5,8 @@ import { getStoredToken, createWalletToken, hasWalletToken, NO_TABLE } from '../
 import { loadWalletLog, WalletLogRow } from '../lib/walletLog'
 import { MerchantRule, RuleKind } from '../lib/merchantRules'
 import { Category } from '../lib/types'
+import AutomationGuide from './AutomationGuide'
+import { Glyph, IconTile } from './Icon'
 
 interface Props {
   userId: string | null
@@ -64,6 +66,7 @@ export default function AutomationModal({ userId, rules, categories, onDeleteRul
 
   const copy = async (what: 'token' | 'url', text: string) => {
     if (await copyText(text)) { setCopied(what); setTimeout(() => setCopied(''), 1800) }
+    else window.prompt('Скопируйте вручную', text) // если телефон не дал скопировать сам
   }
 
   const send = async (payload: Record<string, unknown>, okText: string) => {
@@ -95,20 +98,13 @@ export default function AutomationModal({ userId, rules, categories, onDeleteRul
     'Тестовое уведомление разобрано: оплата 1 ₸ «Тест уведомления» появится в «Неразобранных» (в «Месяце»).',
   )
 
-  const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
-    <li className="flex gap-2.5">
-      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-gray-300 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs flex items-center justify-center font-bold mt-0.5">{n}</span>
-      <span className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">{children}</span>
-    </li>
-  )
-
   return (
     <div className="fixed inset-0 bg-black/75 z-50 flex items-end justify-center" onClick={onClose}>
       <div className="bg-gray-100 dark:bg-gray-900 rounded-t-2xl w-full max-w-md border-t border-gray-300 dark:border-gray-700 max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <div>
-            <div className="text-gray-900 dark:text-white font-bold text-base">⚡ Автоматизация расходов</div>
-            <div className="text-gray-500 text-xs mt-0.5">Оплаты из Apple Wallet сами попадают в «Финик»</div>
+            <div className="text-gray-900 dark:text-white font-bold text-base">⚡ Автоматизация</div>
+            <div className="text-gray-500 text-xs mt-0.5">Оплаты сами попадают в «Финик»</div>
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-gray-900 dark:hover:text-white w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-300 dark:hover:bg-gray-700">✕</button>
         </div>
@@ -116,106 +112,62 @@ export default function AutomationModal({ userId, rules, categories, onDeleteRul
         <div className="px-5 pb-6 space-y-5">
           {!userId ? (
             <div className="bg-blue-900/20 border border-blue-800/30 rounded-xl p-3 text-sm text-gray-700 dark:text-gray-300">
-              Для автоматизации нужен вход в аккаунт: оплаты приходят через облако. Нажмите ☁/↗ в шапке и войдите.
+              Для автоматизации нужен вход в аккаунт: оплаты приходят через облако. Меню ☰ → «Войти для синхронизации».
             </div>
           ) : (
             <>
-              {/* 1. Ключ */}
-              <div>
-                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">1. ВАШ КЛЮЧ</div>
-                {token ? (
-                  <div className="flex gap-2">
-                    <input readOnly value={token} onFocus={e => e.target.select()}
-                      className="flex-1 min-w-0 bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-mono p-3 rounded-xl focus:outline-none" />
-                    <button onClick={() => copy('token', token)} className="px-3 rounded-xl bg-green-600 hover:bg-green-500 text-white text-xs font-bold whitespace-nowrap">
+              {/* Ключ: целиком не показываем, чтобы он не попадал на скриншоты */}
+              <div className="bg-gray-200 dark:bg-gray-800 rounded-xl p-3">
+                <div className="flex items-center gap-3">
+                  <IconTile name="shield" tone="green" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-gray-900 dark:text-white text-sm font-semibold">Ваш ключ</div>
+                    <div className="text-gray-500 text-xs truncate">
+                      {token ? `${token.slice(0, 6)}••••••••` : hasToken ? 'создан на другом устройстве' : 'ещё не создан'}
+                    </div>
+                  </div>
+                  {token ? (
+                    <button onClick={() => copy('token', token)} className="px-3 py-2 rounded-xl bg-green-600 hover:bg-green-500 text-white text-xs font-bold whitespace-nowrap">
                       {copied === 'token' ? '✓' : 'Копировать'}
                     </button>
-                  </div>
-                ) : hasToken ? (
-                  <div className="text-gray-600 dark:text-gray-400 text-sm">Ключ уже создан на другом устройстве. Здесь его не видно — если нужен, перевыпустите (старый перестанет работать).</div>
-                ) : (
-                  <div className="text-gray-600 dark:text-gray-400 text-sm">Ключ ещё не создан.</div>
+                  ) : !hasToken && (
+                    <button onClick={create} disabled={busy} className="px-3 py-2 rounded-xl bg-green-600 hover:bg-green-500 text-white text-xs font-bold whitespace-nowrap disabled:opacity-50">Создать</button>
+                  )}
+                </div>
+                {hasToken && (
+                  <button onClick={create} disabled={busy} className="mt-2 text-gray-500 hover:text-gray-900 dark:hover:text-white text-xs disabled:opacity-50">↻ Перевыпустить ключ</button>
                 )}
-                <button onClick={create} disabled={busy}
-                  className="mt-2 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-500 text-xs disabled:opacity-50">
-                  {hasToken ? '↻ Перевыпустить ключ' : '＋ Создать ключ'}
-                </button>
                 {error && <div className="mt-2 text-red-400 text-xs leading-relaxed">{error}</div>}
               </div>
 
-              {/* 2. Адрес */}
-              <div>
-                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">2. АДРЕС ДЛЯ КОМАНДЫ</div>
-                <div className="flex gap-2">
-                  <input readOnly value={endpoint} onFocus={e => e.target.select()}
-                    className="flex-1 min-w-0 bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-mono p-3 rounded-xl focus:outline-none" />
-                  <button onClick={() => copy('url', endpoint)} className="px-3 rounded-xl bg-gray-300 dark:bg-gray-700 text-gray-900 dark:text-white text-xs font-bold whitespace-nowrap">
-                    {copied === 'url' ? '✓' : 'Копировать'}
-                  </button>
-                </div>
-              </div>
-
-              {/* 3. Команда на iPhone */}
-              <div>
-                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">3. APPLE PAY — ТРИГГЕР «WALLET» (НА IPHONE, ОДИН РАЗ)</div>
-                <div className="bg-yellow-900/20 border border-yellow-800/30 rounded-xl p-3 mb-3 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                  📱 Это делается <b>не здесь, а на iPhone</b>, в приложении <b>«Команды»</b> (иконка с фиолетово-розовыми квадратами). Ключ и адрес из пунктов 1 и 2 скопируйте сюда заранее.
-                </div>
-                <ol className="space-y-2.5">
-                  <Step n={1}>Откройте «Команды» → внизу <b>«Автоматизация»</b> → <b>«+»</b> → выберите <b>«Wallet»</b>. Отметьте карты, оплаты по которым нужно ловить, и нажмите «Далее».</Step>
-                  <Step n={2}>В поиске действий найдите и добавьте <b>«Получить содержимое URL»</b>. В поле URL вставьте адрес из пункта 2.</Step>
-                  <Step n={3}>Нажмите на стрелку/«Показать больше»: <b>Метод — POST</b>, <b>Тело запроса — JSON</b>.</Step>
-                  <Step n={4}>Нажмите «Добавить новое поле» → «Текст», три раза:<br />
-                    <code className="text-xs">token</code> — вставьте ваш ключ<br />
-                    <code className="text-xs">amount</code> — в значении выберите переменную <b>«Ввод команды»</b>, нажмите на неё ещё раз и выберите свойство <b>«Сумма»</b><br />
-                    <code className="text-xs">merchant</code> — так же, но свойство <b>«Продавец»</b> (название магазина)<br />
-                    <code className="text-xs">card</code> — так же, но свойство <b>«Карта или пропуск»</b> (по нему оплата попадёт на нужную карту)
-                  </Step>
-                  <Step n={5}>Нажмите «Далее», выберите <b>«Запускать немедленно»</b> (не «Спрашивать перед запуском»), отключите «Уведомлять при запуске» и нажмите «Готово».</Step>
-                </ol>
-                <div className="text-gray-500 text-xs mt-2 leading-relaxed">Названия пунктов в «Командах» могут слегка отличаться по версиям iOS. Если что-то не находится — пришлите скриншот экрана, разберёмся.</div>
-              </div>
-
-              {/* 4. Уведомления банка */}
-              <div>
-                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">4. ОСТАЛЬНЫЕ ОПЛАТЫ — УВЕДОМЛЕНИЯ БАНКА</div>
-                <div className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed mb-2">
-                  Для оплат без Apple Pay (QR, физическая карта, переводы, онлайн). Делается так же на iPhone, отдельная автоматизация для каждого банка.
-                </div>
-                <ol className="space-y-2.5">
-                  <Step n={1}>«Команды» → «Автоматизация» → «+» → триггер <b>«Уведомление»</b> → приложение банка (<b>Kaspi.kz</b> или <b>Freedom Bank</b>) → «Далее».</Step>
-                  <Step n={2}>Действие <b>«Получить содержимое URL»</b>, тот же адрес, <b>POST</b>, тело <b>JSON</b>.</Step>
-                  <Step n={3}>Поля (текст):<br />
-                    <code className="text-xs">token</code> — ваш ключ<br />
-                    <code className="text-xs">text</code> — переменная <b>«Ввод команды»</b> (само уведомление)<br />
-                    <code className="text-xs">source</code> — слово <code className="text-xs">kaspi</code> или <code className="text-xs">freedom</code>
-                  </Step>
-                  <Step n={4}>«Запускать немедленно», «Готово».</Step>
-                </ol>
-                <div className="text-gray-500 text-xs mt-2 leading-relaxed">
-                  Нужная карта определяется по банку: у карты в «Счетах» укажите слово банка (kaspi, freedom…), оплаты из уведомлений с таким же <code className="text-xs">source</code> и из Wallet попадут на неё. Приложение само отличает оплаты и поступления от рекламы, кэшбэка, возвратов и отклонённых платежей. Оплаты идут в «Неразобранные оплаты», пополнения и переводы вам в «Неразобранные поступления». Если оплата и в Wallet, и в уведомлении, она учтётся один раз. Что не распознано, видно в журнале ниже.
-                </div>
-              </div>
+              <AutomationGuide
+                hasKey={!!token}
+                copied={copied}
+                onCopyToken={() => token && copy('token', token)}
+                onCopyUrl={() => copy('url', endpoint)}
+              />
 
               {/* 5. Проверка */}
               <div>
-                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">5. ПРОВЕРКА СВЯЗИ</div>
+                <div className="text-gray-900 dark:text-white text-sm font-semibold mb-2">Проверить связь</div>
                 <button onClick={runTest} disabled={busy || !token}
                   className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold disabled:opacity-40">
-                  Тест: оплата (1 ₸)
+                  Тест: Apple Pay (1 ₸)
                 </button>
                 <button onClick={runNotificationTest} disabled={busy || !token}
                   className="ml-2 px-3 py-2 rounded-xl bg-blue-600/70 hover:bg-blue-500 text-white text-xs font-bold disabled:opacity-40">
-                  Тест: уведомление банка
+                  Тест: уведомление
                 </button>
-                {!token && <div className="mt-1.5 text-gray-500 text-xs">Сначала создайте ключ (или перевыпустите), чтобы он был на этом устройстве.</div>}
+                {!token && <div className="mt-1.5 text-gray-500 text-xs">Нужен ключ на этом устройстве.</div>}
                 {test && <div className={`mt-2 text-xs leading-relaxed ${test.ok ? 'text-green-400' : 'text-red-400'}`}>{test.text}</div>}
               </div>
 
-              {/* 6. Журнал */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <div className="text-gray-600 dark:text-gray-400 text-xs font-bold">6. ЖУРНАЛ (ПОСЛЕДНИЕ СОБЫТИЯ)</div>
+              {/* Журнал */}
+              <details className="group">
+                <summary className="cursor-pointer list-none flex items-center justify-between py-2 border-t border-gray-300 dark:border-gray-800 text-gray-900 dark:text-white text-sm font-semibold">
+                  Журнал событий<Glyph name="chevron" className="w-4 h-4 text-gray-500 transition-transform group-open:rotate-90" />
+                </summary>
+                <div className="flex items-center justify-end mb-2">
                   <button onClick={refreshLog} disabled={logLoading} className="text-blue-400 hover:text-blue-300 text-xs disabled:opacity-50">
                     {logLoading ? '…' : '↻ Обновить'}
                   </button>
@@ -239,11 +191,13 @@ export default function AutomationModal({ userId, rules, categories, onDeleteRul
                     )
                   })}
                 </div>
-              </div>
+              </details>
 
-              {/* 7. Запомненные магазины */}
-              <div>
-                <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">7. ЗАПОМНЕННЫЕ МАГАЗИНЫ</div>
+              {/* Запомненные магазины */}
+              <details className="group !mt-0">
+                <summary className="cursor-pointer list-none flex items-center justify-between py-2 border-t border-gray-300 dark:border-gray-800 text-gray-900 dark:text-white text-sm font-semibold">
+                  Запомненные магазины{rules.length > 0 ? ` (${rules.length})` : ''}<Glyph name="chevron" className="w-4 h-4 text-gray-500 transition-transform group-open:rotate-90" />
+                </summary>
                 {rules.length === 0 ? (
                   <div className="text-gray-500 text-xs leading-relaxed">
                     Пока пусто. Выберите категорию для оплаты в «Неразобранных» — магазин запомнится, и следующие оплаты там попадут в эту категорию сами.
@@ -267,11 +221,20 @@ export default function AutomationModal({ userId, rules, categories, onDeleteRul
                     })}
                   </div>
                 )}
-              </div>
+              </details>
 
-              <div className="text-gray-500 text-xs leading-relaxed border-t border-gray-300 dark:border-gray-800 pt-3">
-                Приложению не нужны номера карт: передаётся только сумма и название магазина. Оплаты приходят в категорию «📥 Неразобранные» — потом вы разносите их по категориям в «Месяце».
-              </div>
+              <details className="group !mt-0">
+                <summary className="cursor-pointer list-none flex items-center justify-between py-2 border-y border-gray-300 dark:border-gray-800 text-gray-900 dark:text-white text-sm font-semibold">
+                  Как это работает<Glyph name="chevron" className="w-4 h-4 text-gray-500 transition-transform group-open:rotate-90" />
+                </summary>
+                <ul className="mt-2 space-y-1.5 text-gray-600 dark:text-gray-400 text-xs leading-relaxed list-disc pl-4">
+                  <li>Оплаты попадают в «Неразобранные», вы выбираете категорию — магазин запомнится.</li>
+                  <li>Карта выбирается по слову банка (kaspi, freedom) в «Счетах и остатках».</li>
+                  <li>Одна и та же оплата из Wallet и уведомления учитывается один раз.</li>
+                  <li>Реклама, кэшбэк и отклонённые платежи пропускаются.</li>
+                  <li>Номера карт приложению не нужны.</li>
+                </ul>
+              </details>
             </>
           )}
         </div>
