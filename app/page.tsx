@@ -544,7 +544,7 @@ export default function Home() {
             return d.getFullYear() === prevYear && d.getMonth() === prevMonth
               && t.categoryId === DEPOSIT_TOPUP_CATEGORY_ID && t.accountId !== DEPOSIT_ACCOUNT_ID
           })
-          .reduce((s, t) => s + Math.abs(t.amount), 0)
+          .reduce((s, t) => s + t.amount, 0) // «Вычесть» (сумма с минусом) уменьшает депозит
       : 0
     return prevOpening + prevIncome - prevExpense + transfersIn - transfersOut + depositTopUpsCredit
   }
