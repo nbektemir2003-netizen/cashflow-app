@@ -113,29 +113,36 @@ begin
      and coalesce(note, '') = coalesce(m, '')
      and abs(timestamp - p_ts) < 30000
    limit 1;
-  if existing is not null then return existing; end if;
 
   -- Та же оплата, пришедшая другим путём (Wallet ↔ уведомление): та же сумма в пределах 3 минут.
   -- Только для расходов: Wallet о входящих деньгах не сообщает.
-  if p_kind <> 'income' then
+  if existing is null and p_kind <> 'income' then
     select id into existing from cashflow_transactions
      where user_id = uid and id like other_pfx || '%'
        and amount = p_amount
        and abs(timestamp - p_ts) < 180000
      limit 1;
-    if existing is not null then return existing; end if;
   end if;
 
   -- Проезд Onay: push Onay (без суммы, тариф) и «Покупка ONAY.KZ» из Kaspi — одна и та же поездка,
   -- если сумма совпала в пределах 3 минут. Названия у них разные, поэтому ищем по слову onay.
-  if p_kind <> 'income' and m ilike '%onay%' then
+  if existing is null and p_kind <> 'income' and m ilike '%onay%' then
     select id into existing from cashflow_transactions
      where user_id = uid and id like 'n-%'
        and amount = p_amount
        and coalesce(note, '') ilike '%onay%'
        and abs(timestamp - p_ts) < 180000
      limit 1;
-    if existing is not null then return existing; end if;
+  end if;
+
+  -- Дубль не создаём. Но если первое событие не знало карту (например, Wallet без названия карты),
+  -- а повторное знает — дописываем карту, чтобы расход не остался на основной.
+  if existing is not null then
+    if acc is not null then
+      update cashflow_transactions set account_id = acc
+       where id = existing and user_id = uid and account_id is null;
+    end if;
+    return existing;
   end if;
 
   tx_id := pfx || p_ts::text || '-' || substr(md5(random()::text), 1, 8);

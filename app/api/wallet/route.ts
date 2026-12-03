@@ -62,7 +62,9 @@ export async function POST(req: Request) {
   } else {
     amount = parseWalletAmount(body.amount)
     merchant = String(body.merchant ?? body.name ?? '').trim().slice(0, 200)
-    raw = `${JSON.stringify(body.amount)} · ${merchant || 'без названия'}`
+    const card = String(body.card ?? '').trim().slice(0, 60)
+    // Название карты пишем в журнал: по нему видно, почему платёж попал (или не попал) на нужный счёт
+    raw = `${JSON.stringify(body.amount)} · ${merchant || 'без названия'} · карта: ${card || 'не передана'}`
     if (amount === null) {
       // Пустая сумма — почти всегда ручной запуск команды (▶), а не сбой: в журнале это «пропущено», а не «ошибка»
       const empty = body.amount === undefined || body.amount === null || body.amount === ''
@@ -84,7 +86,9 @@ export async function POST(req: Request) {
   if (notificationMode) args.p_source = 'notification'
   if (isIncome) args.p_kind = 'income' // только для поступлений: расходы работают и со старой версией функции
   // Банк/карта для выбора счёта: у уведомлений это source (kaspi, freedom…), у Wallet — название карты
-  const bank = (notificationMode ? source : String(body.card ?? '')).trim().slice(0, 60)
+  let bank = (notificationMode ? source : String(body.card ?? '')).trim().slice(0, 60)
+  // SuperCard — карта Freedom: в названии карты слова «freedom» может не быть
+  if (/super\s*card/i.test(bank) && !/freedom/i.test(bank)) bank = `${bank} freedom`
   if (bank) args.p_bank = bank
   let { data, error } = await db.rpc('add_wallet_transaction', args)
   // SQL ещё не обновлён (функция без p_bank) — повторяем без выбора счёта, операция не теряется
