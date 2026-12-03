@@ -104,7 +104,7 @@ export default function HistoryView({ monthlyPlans, transactions, categories = D
         <div className="text-gray-600 dark:text-gray-400 text-xs mb-3">Доходы и расходы по месяцам</div>
         {!hasAnyData ? (
           <div className="h-48 flex flex-col items-center justify-center gap-2 text-gray-400 dark:text-gray-600">
-            <div className="text-3xl">📊</div>
+            <Glyph name="history" className="w-8 h-8" />
             <div className="text-sm">Нет данных — добавьте транзакции</div>
           </div>
         ) : (

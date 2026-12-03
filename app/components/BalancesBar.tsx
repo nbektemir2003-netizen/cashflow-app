@@ -1,5 +1,5 @@
 import { Account } from '../lib/types'
-import { EmojiGlyph } from './Icon'
+import { EmojiGlyph, Glyph } from './Icon'
 import { fmt } from '../lib/data'
 import { isSavings, accountStyle } from '../lib/accounts'
 
@@ -37,7 +37,7 @@ export default function BalancesBar({ accounts, balances, opening, closing, mism
                 </div>
                 <div className={`font-bold mt-1.5 whitespace-nowrap tabular-nums leading-tight ${long ? 'text-[15px]' : 'text-base'} ${bal >= 0 ? 'text-white' : 'text-red-200'}`}>{fmt(bal)}</div>
                 {mismatches?.[a.id] && (
-                  <div className="mt-1 text-[11px] leading-tight font-medium text-yellow-950 bg-yellow-300 rounded-md px-1.5 py-0.5 whitespace-nowrap overflow-hidden text-ellipsis">⚠ в банке {fmt(mismatches[a.id].bank)}</div>
+                  <div className="mt-1 text-[11px] leading-tight font-medium text-yellow-950 bg-yellow-300 rounded-md px-1.5 py-0.5 whitespace-nowrap overflow-hidden text-ellipsis"><Glyph name="alert" className="w-3 h-3 inline-block align-[-2px] mr-1" />в банке {fmt(mismatches[a.id].bank)}</div>
                 )}
               </button>
             )

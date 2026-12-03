@@ -1,12 +1,13 @@
 'use client'
 
-import { IconTile } from './Icon'
+import { IconTile, Glyph, EmojiGlyph } from './Icon'
 import { useState } from 'react'
 import { MONTHS_RU, fmt, UNSORTED_CATEGORY_ID, UNSORTED_INCOME_CATEGORY_ID } from '../lib/data'
 import { AnnualPlan, Transaction, Category, Account, RecurringPayment } from '../lib/types'
 import AmountModal from './AmountModal'
 import EditTransactionModal from './EditTransactionModal'
 import RecurringPanel from './RecurringPanel'
+import CategoryPicker from './CategoryPicker'
 
 interface Props {
   year: number
@@ -159,8 +160,8 @@ export default function FactView({
       {pendingRecurring.length > 0 && (
         <div className="mb-4 bg-yellow-900/20 border border-yellow-800/30 rounded-xl p-3">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-yellow-400 text-xs font-bold">🔄 Повторяющиеся</span>
-            <button onClick={() => setShowRecurring(true)} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 text-xs px-2 py-0.5 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors">⚙ Настроить</button>
+            <span className="text-yellow-400 text-xs font-bold"><Glyph name="repeat" className="w-4 h-4 inline-block align-[-3px] mr-1" />Повторяющиеся</span>
+            <button onClick={() => setShowRecurring(true)} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 text-xs px-2 py-0.5 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors"><Glyph name="gear" className="w-3.5 h-3.5 inline-block align-[-2px] mr-1" />Настроить</button>
           </div>
           <div className="space-y-1.5">
             {pendingRecurring.map(r => {
@@ -172,7 +173,7 @@ export default function FactView({
                   <IconTile emoji={cat.icon} size="sm" />
                   <div className="flex-1 min-w-0">
                     <span className="text-gray-900 dark:text-white text-sm">{cat.name}</span>
-                    {acc && <span className="text-gray-500 text-xs ml-1">· {acc.icon} {acc.name}</span>}
+                    {acc && <span className="text-gray-500 text-xs ml-1">· <EmojiGlyph emoji={acc.icon} className="w-3.5 h-3.5 inline-block align-[-2px]" /> {acc.name}</span>}
                   </div>
                   <span className="text-gray-600 dark:text-gray-400 text-xs">{fmt(r.amount)}</span>
                   <button onClick={() => handleAddRecurring(r)}
@@ -189,7 +190,7 @@ export default function FactView({
       {recurring.length > 0 && pendingRecurring.length === 0 && (
         <div className="mb-4 flex justify-end">
           <button onClick={() => setShowRecurring(true)} className="text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 text-xs flex items-center gap-1 transition-colors">
-            🔄 Повторяющиеся платежи
+            <Glyph name="repeat" className="w-4 h-4" /> Повторяющиеся платежи
           </button>
         </div>
       )}
@@ -318,16 +319,10 @@ function UnsortedInbox({ kind, transactions, categories, onChange }: {
 }) {
   if (transactions.length === 0) return null
   const isIncome = kind === 'income'
-  const groups: { title: string; cats: Category[] }[] = isIncome
-    ? [{ title: '💰 Доходы', cats: categories.filter(c => c.group === 'income' && c.id !== UNSORTED_INCOME_CATEGORY_ID) }]
-    : [
-        { title: '🔒 Обязательные', cats: categories.filter(c => c.group === 'mandatory') },
-        { title: '🛒 Текущие', cats: categories.filter(c => c.group === 'current' && c.id !== UNSORTED_CATEGORY_ID) },
-      ]
   return (
     <div className={`mb-4 rounded-xl p-3 border ${isIncome ? 'bg-green-900/15 border-green-800/30' : 'bg-blue-900/15 border-blue-800/30'}`}>
       <div className={`${isIncome ? 'text-green-400' : 'text-blue-400'} text-xs font-bold mb-1`}>
-        📥 {isIncome ? 'Неразобранные поступления' : 'Неразобранные оплаты'} ({transactions.length})
+        <Glyph name="inbox" className="w-4 h-4 inline-block align-[-3px] mr-1" />{isIncome ? 'Неразобранные поступления' : 'Неразобранные оплаты'} ({transactions.length})
       </div>
       <div className="text-gray-500 text-xs mb-2">Пришли автоматически — выберите категорию{isIncome ? ' дохода' : ''}: {isIncome ? 'отправитель' : 'магазин'} запомнится</div>
       <div className={`divide-y ${isIncome ? 'divide-green-800/20' : 'divide-blue-800/20'}`}>
@@ -342,18 +337,8 @@ function UnsortedInbox({ kind, transactions, categories, onChange }: {
               <div className="text-gray-500 text-xs mb-1.5">
                 {d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}, {d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
               </div>
-              <select
-                value=""
-                onChange={e => { if (e.target.value) onChange({ ...tx, categoryId: e.target.value }) }}
-                className="w-full bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white text-sm p-2 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
-              >
-                <option value="">Выбрать категорию…</option>
-                {groups.map(g => g.cats.length > 0 && (
-                  <optgroup key={g.title} label={g.title}>
-                    {g.cats.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
-                  </optgroup>
-                ))}
-              </select>
+              <CategoryPicker categories={categories} value="" hideUnsorted kinds={isIncome ? ['income'] : ['mandatory', 'current']}
+                onChange={id => onChange({ ...tx, categoryId: id })} />
             </div>
           )
         })}
@@ -468,7 +453,7 @@ function CategorySection({
                           <div className="text-gray-400 dark:text-gray-600 text-xs">{timeStr}</div>
                         </div>
                         <button onClick={() => onEditTx(tx)}
-                          className="w-8 h-8 rounded-lg bg-gray-300 dark:bg-gray-700 hover:bg-blue-800/50 text-gray-500 hover:text-blue-300 flex items-center justify-center text-sm transition-colors">✏</button>
+                          className="w-8 h-8 rounded-lg bg-gray-300 dark:bg-gray-700 hover:bg-blue-800/50 text-gray-500 hover:text-blue-300 flex items-center justify-center text-sm transition-colors" aria-label="Изменить"><Glyph name="edit" className="w-4 h-4" /></button>
                         <button onClick={() => onDeleteTx(tx.id)}
                           className="w-8 h-8 rounded-lg bg-gray-300 dark:bg-gray-700 hover:bg-red-900/50 text-gray-400 dark:text-gray-600 hover:text-red-400 flex items-center justify-center text-sm transition-colors">×</button>
                       </div>

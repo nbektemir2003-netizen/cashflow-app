@@ -1,6 +1,6 @@
 'use client'
 
-import { EmojiGlyph } from './Icon'
+import { EmojiGlyph, Glyph } from './Icon'
 import { useState } from 'react'
 import { Account, Transfer } from '../lib/types'
 import { CURRENCY } from '../lib/data'
@@ -72,7 +72,7 @@ export default function TransferModal({ accounts, onSave, onClose }: Props) {
           </div>
         </div>
 
-        {fromId === toId && fromId && <div className="text-red-400 text-xs mb-3">⚠ Выберите разные счета</div>}
+        {fromId === toId && fromId && <div className="text-red-400 text-xs mb-3"><Glyph name="alert" className="w-4 h-4 inline-block align-[-3px] mr-1" />Выберите разные счета</div>}
 
         {/* Preview */}
         {fromAcc && toAcc && fromId !== toId && (
@@ -115,7 +115,7 @@ export default function TransferModal({ accounts, onSave, onClose }: Props) {
           className="w-full bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white p-3 rounded-xl focus:outline-none focus:ring-1 focus:ring-gray-500 placeholder-gray-400 dark:placeholder-gray-600 text-sm mb-3"
           onKeyDown={e => e.key === 'Enter' && handleSave()} />
 
-        {error && <div className="text-red-400 text-xs mb-3">⚠ {error}</div>}
+        {error && <div className="text-red-400 text-xs mb-3"><Glyph name="alert" className="w-4 h-4 inline-block align-[-3px] mr-1" />{error}</div>}
 
         <div className="flex gap-2">
           <button onClick={onClose} className="flex-1 py-3 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-sm">Отмена</button>

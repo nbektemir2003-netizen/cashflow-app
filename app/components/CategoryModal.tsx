@@ -1,6 +1,6 @@
 'use client'
 
-import { IconTile, EmojiGlyph } from './Icon'
+import { IconTile, EmojiGlyph, Glyph } from './Icon'
 import { useState } from 'react'
 import { Category, CategoryGroup } from '../lib/types'
 
@@ -30,9 +30,9 @@ export default function CategoryModal({ initial, onSave, onClose }: Props) {
   }
 
   const groupLabels: { key: CategoryGroup; label: string; color: string }[] = [
-    { key: 'income', label: '💰 Доходы', color: 'border-green-500 bg-green-900/30 text-green-300' },
-    { key: 'mandatory', label: '🔒 Обязательные', color: 'border-orange-500 bg-orange-900/30 text-orange-300' },
-    { key: 'current', label: '🛒 Текущие', color: 'border-red-500 bg-red-900/30 text-red-300' },
+    { key: 'income', label: 'Доходы', color: 'border-green-500 bg-green-900/30 text-green-300' },
+    { key: 'mandatory', label: 'Обязательные', color: 'border-orange-500 bg-orange-900/30 text-orange-300' },
+    { key: 'current', label: 'Текущие', color: 'border-red-500 bg-red-900/30 text-red-300' },
   ]
 
   return (
@@ -107,7 +107,7 @@ export default function CategoryModal({ initial, onSave, onClose }: Props) {
           <span className="text-gray-900 dark:text-white text-sm">{name || 'Название категории'}</span>
         </div>
 
-        {error && <div className="text-red-400 text-xs mb-3">⚠️ {error}</div>}
+        {error && <div className="text-red-400 text-xs mb-3"><Glyph name="alert" className="w-4 h-4 inline-block align-[-3px] mr-1" />{error}</div>}
 
         <div className="flex gap-2">
           <button

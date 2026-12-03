@@ -1,6 +1,6 @@
 'use client'
 
-import { IconTile, EmojiGlyph } from './Icon'
+import { IconTile, EmojiGlyph, Glyph } from './Icon'
 import { useState } from 'react'
 import { Account, Category, RecurringPayment } from '../lib/types'
 import { fmt, CURRENCY } from '../lib/data'
@@ -58,7 +58,7 @@ export default function RecurringPanel({ recurring, accounts, categories, onSave
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-5">
-          <div className="text-gray-900 dark:text-white font-bold text-base">🔄 Повторяющиеся платежи</div>
+          <div className="text-gray-900 dark:text-white font-bold text-base"><Glyph name="repeat" className="w-5 h-5 inline-block align-[-4px] mr-1.5" />Повторяющиеся платежи</div>
           <div className="flex items-center gap-2">
             <button onClick={() => { onSave(list); onClose() }}
               className="text-green-400 text-sm font-bold px-3 py-1 bg-green-900/30 rounded-lg hover:bg-green-900/50 transition-colors">
@@ -82,7 +82,7 @@ export default function RecurringPanel({ recurring, accounts, categories, onSave
                 <div className="flex-1 min-w-0">
                   <div className="text-gray-900 dark:text-white text-sm">{cat?.name ?? r.categoryId}</div>
                   <div className="text-gray-500 text-xs">
-                    {acc && <span>{acc.icon} {acc.name} · </span>}
+                    {acc && <span><EmojiGlyph emoji={acc.icon} className="w-3.5 h-3.5 inline-block align-[-2px]" /> {acc.name} · </span>}
                     {r.dayOfMonth} числа · {fmt(r.amount)}
                   </div>
                   {r.note && <div className="text-gray-400 dark:text-gray-600 text-xs truncate">{r.note}</div>}

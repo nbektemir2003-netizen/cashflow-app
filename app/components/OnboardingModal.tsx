@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { IconTile } from './Icon'
 
 interface Props {
   onDone: () => void
@@ -8,31 +9,31 @@ interface Props {
 
 const SLIDES = [
   {
-    icon: '💸',
+    icon: 'wallet',
     title: 'Добро пожаловать в Финик!',
     desc: 'Личный финансовый учёт — просто и удобно. Давай покажем как всё работает за 1 минуту.',
     color: 'from-green-900/40 to-gray-900',
   },
   {
-    icon: '📅',
+    icon: 'calendar',
     title: 'Вкладка «Месяц»',
     desc: 'Здесь добавляешь доходы и расходы. Нажми «+» рядом с категорией — введи сумму. Нажми «−» чтобы исправить ошибку.',
     color: 'from-blue-900/40 to-gray-900',
-    tip: '💡 Выбирай счёт: Карта, Наличные или Депозит',
+    tip: 'Выбирай счёт: Карта, Наличные или Депозит',
   },
   {
-    icon: '📋',
+    icon: 'plan',
     title: 'Вкладка «План»',
     desc: 'Задай бюджет на каждую категорию. Например: на еду — 50 000 ₸. Финик покажет сколько уже потратил и сколько осталось.',
     color: 'from-orange-900/40 to-gray-900',
-    tip: '💡 Планируй в начале каждого месяца',
+    tip: 'Планируй в начале каждого месяца',
   },
   {
-    icon: '📊',
+    icon: 'history',
     title: 'Остатки и синхронизация',
     desc: 'Во вкладке «Месяц» видно, сколько ещё можно потратить по каждой категории. Все данные синхронизируются между телефоном и компьютером автоматически.',
     color: 'from-purple-900/40 to-gray-900',
-    tip: '💡 История покажет как менялись расходы по месяцам',
+    tip: 'История покажет как менялись расходы по месяцам',
   },
 ]
 
@@ -60,7 +61,7 @@ export default function OnboardingModal({ onDone }: Props) {
 
           {/* Content */}
           <div className="px-6 py-8 text-center">
-            <div className="text-6xl mb-5">{slide.icon}</div>
+            <div className="flex justify-center mb-5"><IconTile name={slide.icon} tone="green" size="lg" /></div>
             <h2 className="text-gray-900 dark:text-white font-bold text-xl mb-3 leading-snug">{slide.title}</h2>
             <p className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed mb-4">{slide.desc}</p>
             {slide.tip && (
@@ -84,7 +85,7 @@ export default function OnboardingModal({ onDone }: Props) {
               onClick={() => isLast ? onDone() : setStep(s => s + 1)}
               className="flex-1 py-3 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold text-sm transition-all active:scale-95"
             >
-              {isLast ? '🚀 Начать' : 'Далее →'}
+              {isLast ? 'Начать' : 'Далее →'}
             </button>
           </div>
 

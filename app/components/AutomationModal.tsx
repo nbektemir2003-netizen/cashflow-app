@@ -103,7 +103,7 @@ export default function AutomationModal({ userId, rules, categories, onDeleteRul
       <div className="bg-gray-100 dark:bg-gray-900 rounded-t-2xl w-full max-w-md border-t border-gray-300 dark:border-gray-700 max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <div>
-            <div className="text-gray-900 dark:text-white font-bold text-base">⚡ Автоматизация</div>
+            <div className="text-gray-900 dark:text-white font-bold text-base"><Glyph name="bolt" className="w-5 h-5 inline-block align-[-4px] mr-1.5" />Автоматизация</div>
             <div className="text-gray-500 text-xs mt-0.5">Оплаты сами попадают в «Финик»</div>
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-gray-900 dark:hover:text-white w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-300 dark:hover:bg-gray-700">✕</button>
@@ -208,10 +208,11 @@ export default function AutomationModal({ userId, rules, categories, onDeleteRul
                       const cat = categories.find(c => c.id === r.category)
                       return (
                         <div key={r.kind + r.key} className="flex items-center gap-2 bg-gray-200 dark:bg-gray-800 rounded-lg px-2.5 py-2">
+                          <IconTile emoji={cat?.icon ?? '📦'} size="sm" />
                           <div className="flex-1 min-w-0">
                             <div className="text-gray-900 dark:text-white text-sm truncate">{r.name}</div>
                             <div className="text-gray-500 text-xs truncate">
-                              {r.kind === 'income' ? '💰 доход' : '🛒 расход'} → {cat ? `${cat.icon} ${cat.name}` : 'категория удалена'}
+                              {r.kind === 'income' ? 'доход' : 'расход'} → {cat ? cat.name : 'категория удалена'}
                             </div>
                           </div>
                           <button onClick={() => onDeleteRule(r.key, r.kind)} title="Забыть этот магазин"

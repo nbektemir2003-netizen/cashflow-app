@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { AppNotification } from '../lib/types'
+import { Glyph } from './Icon'
 
 interface Props {
   notification: AppNotification
@@ -19,7 +20,7 @@ export default function NotificationToast({ notification, onDismiss }: Props) {
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-red-400 text-sm">⚠️</span>
+            <span className="text-red-400"><Glyph name="alert" className="w-4 h-4" /></span>
             <span className="text-red-300 font-semibold text-sm truncate">{notification.categoryName}</span>
           </div>
           <div className="text-gray-900 dark:text-white text-sm">{notification.message}</div>

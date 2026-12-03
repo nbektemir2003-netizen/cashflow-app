@@ -56,6 +56,16 @@ const P: Record<string, string> = {
   transfer: 'M4 8h15 M15 4l4 4-4 4 M20 16H5 M9 12l-4 4 4 4',
   plus: 'M12 5v14 M5 12h14',
   chevron: 'M9 6l6 6-6 6',
+  edit: 'M4 20l1-4L16 5l3 3L8 19z M14 7l3 3',
+  trash: 'M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13 M10 11v6 M14 11v6',
+  repeat: 'M5 11V9a3 3 0 013-3h11 M16 3l3 3-3 3 M19 13v2a3 3 0 01-3 3H5 M8 21l-3-3 3-3',
+  alert: 'M12 4l9 16H3z M12 10v4 M12 17v.01',
+  note: 'M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7',
+  copy: 'M9 9h11v11H9z M5 15H4V4h11v1',
+  eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 15a3 3 0 100-6 3 3 0 000 6z',
+  eyeOff: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M4 4l16 16',
+  undo: 'M9 14L4 9l5-5 M4 9h10a6 6 0 010 12h-3',
+  lock: 'M6 11h12v9H6z M8 11V8a4 4 0 018 0v3',
 }
 
 export type GlyphName = keyof typeof P

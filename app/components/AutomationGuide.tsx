@@ -48,7 +48,7 @@ function Row({ left, right, tap }: { left: ReactNode; right?: ReactNode; tap?: b
   return (
     <div className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[13px] ${tap ? 'ring-2 ring-blue-500 bg-blue-900/30' : 'bg-gray-300 dark:bg-gray-700'}`}>
       <span className="min-w-0 flex items-center gap-2 text-gray-900 dark:text-white">{left}</span>
-      <span className="flex items-center gap-1.5 text-right text-gray-600 dark:text-gray-400">{right}{tap && <span aria-hidden="true">👈</span>}</span>
+      <span className="flex items-center gap-1.5 text-right text-gray-600 dark:text-gray-400">{right}{tap && <Glyph name="chevron" className="w-4 h-4 rotate-180 text-blue-400" />}</span>
     </div>
   )
 }
@@ -94,7 +94,7 @@ export default function AutomationGuide({ hasKey, copied, onCopyToken, onCopyUrl
         ))}
       </div>
 
-      <div className="text-center text-xs text-gray-500">📱 Делается на iPhone, в приложении «Команды»{bank ? '. Для каждого банка отдельно.' : ', один раз.'}</div>
+      <div className="text-center text-xs text-gray-500"><Glyph name="phone" className="w-4 h-4 inline-block align-[-3px] mr-1" />Делается на iPhone, в приложении «Команды»{bank ? '. Для каждого банка отдельно.' : ', один раз.'}</div>
 
       <ol className="space-y-3">
         <Step n={1} title="Новая автоматизация">

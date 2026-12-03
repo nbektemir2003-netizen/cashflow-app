@@ -36,7 +36,7 @@ import AuthModal from './components/AuthModal'
 import OnboardingModal from './components/OnboardingModal'
 import SideMenu from './components/SideMenu'
 import QuickAddModal from './components/QuickAddModal'
-import { Glyph } from './components/Icon'
+import { Glyph, IconTile } from './components/Icon'
 import { loadWalletLog, WalletLogRow } from './lib/walletLog'
 import { findBankMismatches } from './lib/reconcile'
 import TransferModal from './components/TransferModal'
@@ -78,7 +78,7 @@ export default function Home() {
   useEffect(() => {
     const onError = (e: Event) => {
       const msg = String((e as CustomEvent).detail)
-      setNotifications(prev => prev.some(n => n.message === msg) ? prev : [...prev, { id: `${Date.now()}-${Math.random()}`, message: msg, categoryName: '⚠️ Ошибка сохранения' }])
+      setNotifications(prev => prev.some(n => n.message === msg) ? prev : [...prev, { id: `${Date.now()}-${Math.random()}`, message: msg, categoryName: 'Ошибка сохранения' }])
     }
     window.addEventListener('cloud-sync-error', onError)
     return () => window.removeEventListener('cloud-sync-error', onError)
@@ -596,7 +596,7 @@ export default function Home() {
   if (appMode === 'checking') {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center justify-center gap-3">
-        <div className="text-4xl animate-pulse">💸</div>
+        <div className="animate-pulse"><IconTile name="wallet" tone="green" size="lg" /></div>
         <div className="text-gray-500 text-sm">Загрузка...</div>
       </div>
     )
@@ -714,7 +714,7 @@ export default function Home() {
                 title="Отменить последнее действие"
                 className="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-700 hover:bg-yellow-800/50 text-gray-700 dark:text-gray-300 hover:text-yellow-300 flex items-center justify-center text-sm transition-colors"
               >
-                ↩
+                <Glyph name="undo" className="w-5 h-5" />
               </button>
             )}
           </div>
@@ -725,7 +725,7 @@ export default function Home() {
             onClick={() => setAppMode('auth')}
             className="max-w-lg mx-auto px-4 py-1.5 bg-blue-900/20 border-t border-blue-800/30 text-center cursor-pointer hover:bg-blue-900/30 transition-colors"
           >
-            <span className="text-blue-400 text-xs">☁ Войдите для синхронизации между устройствами →</span>
+            <span className="text-blue-400 text-xs"><Glyph name="cloud" className="w-4 h-4 inline-block align-[-3px] mr-1" />Войдите для синхронизации между устройствами →</span>
           </div>
         )}
 

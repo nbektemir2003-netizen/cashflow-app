@@ -1,6 +1,6 @@
 'use client'
 
-import { IconTile } from './Icon'
+import { IconTile, Glyph, EmojiGlyph } from './Icon'
 import { useState, useEffect, useRef } from 'react'
 import { fmt, CURRENCY, MONTHS_RU_SHORT, MONTHS_RU, DEPOSIT_TOPUP_CATEGORY_ID, UNSORTED_CATEGORY_ID, UNSORTED_INCOME_CATEGORY_ID } from '../lib/data'
 import { AnnualPlan, Category, CategoryGroup } from '../lib/types'
@@ -229,7 +229,7 @@ export default function AnnualPlanView({
           onClick={handleCopyFromPrevious}
           className="flex-1 py-2.5 px-3 bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white text-xs rounded-xl transition-colors border border-gray-300 dark:border-gray-700 flex items-center justify-center gap-1.5"
         >
-          📋 С предыдущего
+          <Glyph name="copy" className="w-4 h-4 inline-block align-[-3px] mr-1" />С предыдущего
         </button>
         <button
           onClick={handleSave}
@@ -237,13 +237,13 @@ export default function AnnualPlanView({
             saved ? 'bg-green-700 text-white cursor-default' : 'bg-green-600 hover:bg-green-500 text-white active:scale-95'
           }`}
         >
-          {saved ? '✓ Сохранено!' : '💾 Сохранить'}
+          {saved ? '✓ Сохранено!' : 'Сохранить'}
         </button>
       </div>
 
       {/* Selected month title */}
       <div className="flex items-center gap-2 mb-3">
-        <span className="text-yellow-400 text-sm font-bold">📅 {MONTHS_RU[selMonth]} {selYear}</span>
+        <span className="text-yellow-400 text-sm font-bold"><Glyph name="calendar" className="w-4 h-4 inline-block align-[-3px] mr-1" />{MONTHS_RU[selMonth]} {selYear}</span>
         {!monthHasPlan(selYear, selMonth) && <span className="text-gray-400 dark:text-gray-600 text-xs">— план не задан</span>}
       </div>
 
@@ -289,7 +289,7 @@ export default function AnnualPlanView({
             ) : (
               <button onClick={startEditOpening} title="Изменить начальный остаток плана вручную"
                 className="text-gray-900 dark:text-white font-medium hover:text-green-400 transition-colors">
-                {fmt(plannedOpening)} ✏️
+                {fmt(plannedOpening)} <Glyph name="edit" className="w-3.5 h-3.5 inline-block" />
               </button>
             )}
             {openingManual && openingDraft === null && (
@@ -313,7 +313,7 @@ export default function AnnualPlanView({
 
       {/* Sections */}
       <PlanSection
-        title="💰 ДОХОДЫ" titleColor="text-green-400" lineColor="bg-green-900/40" accentColor="green"
+        title="ДОХОДЫ" titleColor="text-green-400" lineColor="bg-green-900/40" accentColor="green"
         categories={incomeCategories} amounts={localAmounts} notes={localNotes} group="income"
         expandedNote={expandedNote} onToggleNote={id => setExpandedNote(expandedNote === id ? null : id)}
         onAmountChange={handleAmountChange} onNoteChange={handleNoteChange} onSave={handleSave}
@@ -321,7 +321,7 @@ export default function AnnualPlanView({
         onDelete={id => setDeleteConfirm(id)} onAdd={() => setEditCatModal({ group: 'income' })}
       />
       <PlanSection
-        title="🔒 ОБЯЗАТЕЛЬНЫЕ" titleColor="text-orange-400" lineColor="bg-orange-900/40" accentColor="orange"
+        title="ОБЯЗАТЕЛЬНЫЕ" titleColor="text-orange-400" lineColor="bg-orange-900/40" accentColor="orange"
         categories={mandatoryCategories} amounts={localAmounts} notes={localNotes} group="mandatory"
         expandedNote={expandedNote} onToggleNote={id => setExpandedNote(expandedNote === id ? null : id)}
         onAmountChange={handleAmountChange} onNoteChange={handleNoteChange} onSave={handleSave}
@@ -329,7 +329,7 @@ export default function AnnualPlanView({
         onDelete={id => setDeleteConfirm(id)} onAdd={() => setEditCatModal({ group: 'mandatory' })}
       />
       <PlanSection
-        title="🛒 ТЕКУЩИЕ" titleColor="text-red-400" lineColor="bg-red-900/40" accentColor="red"
+        title="ТЕКУЩИЕ" titleColor="text-red-400" lineColor="bg-red-900/40" accentColor="red"
         categories={currentCategories} amounts={localAmounts} notes={localNotes} group="current"
         expandedNote={expandedNote} onToggleNote={id => setExpandedNote(expandedNote === id ? null : id)}
         onAmountChange={handleAmountChange} onNoteChange={handleNoteChange} onSave={handleSave}
@@ -338,7 +338,7 @@ export default function AnnualPlanView({
       />
 
       <p className="text-center text-gray-400 dark:text-gray-600 text-xs mt-1 mb-4">
-        ✏ — редактировать категорию · 📝 — добавить заметку
+        <Glyph name="edit" className="w-3.5 h-3.5 inline-block align-[-2px]" /> — редактировать категорию · <Glyph name="note" className="w-3.5 h-3.5 inline-block align-[-2px]" /> — добавить заметку
       </p>
 
       {/* Delete confirm */}
@@ -348,7 +348,7 @@ export default function AnnualPlanView({
           <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
             <div className="w-full max-w-xs bg-gray-100 dark:bg-gray-900 rounded-2xl border border-gray-300 dark:border-gray-700 p-5">
               <div className="text-gray-900 dark:text-white font-bold mb-2">Удалить категорию?</div>
-              <div className="text-gray-600 dark:text-gray-400 text-sm mb-4">{cat?.icon} {cat?.name}</div>
+              <div className="text-gray-600 dark:text-gray-400 text-sm mb-4"><EmojiGlyph emoji={cat?.icon ?? ''} className="w-4 h-4 inline-block align-[-3px] mr-1" />{cat?.name}</div>
               <div className="flex gap-2">
                 <button onClick={() => setDeleteConfirm(null)} className="flex-1 py-2.5 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-sm">Отмена</button>
                 <button onClick={() => handleDeleteCategory(deleteConfirm)} className="flex-1 py-2.5 rounded-xl bg-red-700 hover:bg-red-600 text-white text-sm font-bold">Удалить</button>
@@ -398,7 +398,8 @@ function PlanSection({
           const isExpanded = expandedNote === cat.id
           return (
             <div key={cat.id} className="bg-gray-200 dark:bg-gray-800 rounded-xl overflow-hidden">
-              <div className="px-3 py-2 flex items-center gap-2">
+              {/* Название на своей строке — рядом с полем и кнопками на телефоне оно обрезалось */}
+              <div className="px-3 pt-2 flex items-center gap-2">
                 <IconTile emoji={cat.icon} size="sm" />
                 <div className="flex-1 min-w-0">
                   <div className="text-gray-900 dark:text-white text-sm truncate">{cat.name}</div>
@@ -406,6 +407,8 @@ function PlanSection({
                     <div className="text-gray-500 text-xs truncate">{notes[cat.id]}</div>
                   )}
                 </div>
+              </div>
+              <div className="pl-[52px] pr-3 pt-1 pb-2 flex items-center justify-end gap-2">
                 <PlanInput
                   value={amounts[cat.id] || 0}
                   accentColor={accentColor}
@@ -420,9 +423,9 @@ function PlanSection({
                   }`}
                   title="Заметка"
                 >
-                  📝
+                  <Glyph name="note" className="w-4 h-4" />
                 </button>
-                <button onClick={() => onEdit(cat)} className="w-7 h-7 rounded-lg bg-gray-300 dark:bg-gray-700 hover:bg-blue-800/50 text-gray-600 dark:text-gray-400 hover:text-blue-300 flex items-center justify-center text-sm transition-colors flex-shrink-0" title="Редактировать">✏</button>
+                <button onClick={() => onEdit(cat)} className="w-7 h-7 rounded-lg bg-gray-300 dark:bg-gray-700 hover:bg-blue-800/50 text-gray-600 dark:text-gray-400 hover:text-blue-300 flex items-center justify-center text-sm transition-colors flex-shrink-0" title="Редактировать"><Glyph name="edit" className="w-4 h-4" /></button>
                 <button onClick={() => onDelete(cat.id)} className="w-7 h-7 rounded-lg bg-gray-300 dark:bg-gray-700 hover:bg-red-900/50 text-gray-500 hover:text-red-400 flex items-center justify-center text-sm transition-colors flex-shrink-0" title="Удалить">×</button>
               </div>
               {isExpanded && (

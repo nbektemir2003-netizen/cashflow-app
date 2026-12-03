@@ -36,7 +36,7 @@ export default function SideMenu({ sections, actions, onClose }: Props) {
       <nav className="h-full w-72 max-w-[80%] bg-gray-100 dark:bg-gray-900 border-r border-gray-300 dark:border-gray-700 p-3 overflow-y-auto"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }} onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-2 mb-3">
-          <span className="text-gray-900 dark:text-white font-bold text-lg">💸 Финик</span>
+          <span className="text-gray-900 dark:text-white font-bold text-lg"><span className="flex items-center gap-2"><IconTile name="wallet" tone="green" size="sm" />Финик</span></span>
           <button onClick={onClose} aria-label="Закрыть меню" className="text-gray-500 w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-300 dark:hover:bg-gray-700">✕</button>
         </div>
         <Group items={sections} />

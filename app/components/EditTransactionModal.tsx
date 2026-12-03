@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { Transaction, Category, Account } from '../lib/types'
 import { CURRENCY } from '../lib/data'
 import { sanitizeAmountInput, parseAmount, displayAmountInput, amountToInput } from '../lib/amount'
+import { EmojiGlyph, Glyph } from './Icon'
+import CategoryPicker from './CategoryPicker'
 
 interface Props {
   transaction: Transaction
@@ -23,10 +25,6 @@ export default function EditTransactionModal({ transaction, categories, accounts
   const [categoryId, setCategoryId] = useState(transaction.categoryId)
   const [accountId, setAccountId] = useState(transaction.accountId || accounts[0]?.id || '')
   const [confirmDelete, setConfirmDelete] = useState(false)
-
-  const incomeCategories = categories.filter(c => c.group === 'income')
-  const mandatoryCategories = categories.filter(c => c.group === 'mandatory')
-  const currentCategories = categories.filter(c => c.group === 'current')
 
   const handleSave = () => {
     const amount = parseAmount(rawAmount)
@@ -85,28 +83,7 @@ export default function EditTransactionModal({ transaction, categories, accounts
           {/* Category: компактный выбор вместо длинного списка кнопок, который сдвигал сумму вниз */}
           <div>
             <div className="text-gray-600 dark:text-gray-400 text-xs mb-2">Категория</div>
-            <select
-              value={categoryId}
-              onChange={e => setCategoryId(e.target.value)}
-              className="w-full bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
-            >
-              {!categories.some(c => c.id === categoryId) && <option value={categoryId}>Категория удалена</option>}
-              {incomeCategories.length > 0 && (
-                <optgroup label="💰 Доходы">
-                  {incomeCategories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
-                </optgroup>
-              )}
-              {mandatoryCategories.length > 0 && (
-                <optgroup label="🔒 Обязательные">
-                  {mandatoryCategories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
-                </optgroup>
-              )}
-              {currentCategories.length > 0 && (
-                <optgroup label="🛒 Текущие">
-                  {currentCategories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
-                </optgroup>
-              )}
-            </select>
+            <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} />
           </div>
 
           {/* Account selector */}
@@ -124,7 +101,7 @@ export default function EditTransactionModal({ transaction, categories, accounts
                         : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-500'
                     }`}
                   >
-                    <span>{a.icon}</span>
+                    <EmojiGlyph emoji={a.icon} className="w-4 h-4" />
                     <span>{a.name}</span>
                   </button>
                 ))}
@@ -157,7 +134,7 @@ export default function EditTransactionModal({ transaction, categories, accounts
               onClick={() => setConfirmDelete(true)}
               className="w-full py-2.5 rounded-xl border border-red-900/50 text-red-600 hover:text-red-400 hover:border-red-700 text-sm transition-colors"
             >
-              🗑 Удалить запись
+              <Glyph name="trash" className="w-4 h-4 inline-block align-[-3px] mr-1" />Удалить запись
             </button>
           ) : (
             <div className="bg-red-900/20 border border-red-800/40 rounded-xl p-3">

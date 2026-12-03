@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { IconTile } from './Icon'
 
 const DISMISS_KEY = 'finik_install_dismissed'
 
@@ -59,7 +60,7 @@ export default function InstallHint() {
   if (hidden) return null
   return (
     <div className="mb-4 bg-blue-900/20 border border-blue-800/30 rounded-xl p-3 flex items-start gap-3">
-      <span className="text-xl">📲</span>
+      <IconTile name="phone" tone="blue" size="sm" />
       <div className="flex-1 min-w-0">
         <div className="text-gray-900 dark:text-white font-bold text-sm">Установить «Финик» на телефон</div>
         {ios ? (

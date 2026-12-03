@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { Glyph, IconTile } from './Icon'
 
 interface Props {
   onAuthenticated: (userId: string, email: string) => void
@@ -87,7 +88,7 @@ export default function AuthModal({ onAuthenticated, onSkip }: Props) {
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="text-5xl mb-3">💸</div>
+          <div className="flex justify-center mb-3"><IconTile name="wallet" tone="green" size="lg" /></div>
           <h1 className="text-gray-900 dark:text-white font-bold text-2xl tracking-tight">Финик</h1>
           <p className="text-gray-600 dark:text-gray-400 text-sm mt-2 leading-relaxed">
             Войдите, чтобы данные синхронизировались<br />между телефоном и компьютером
@@ -139,7 +140,7 @@ export default function AuthModal({ onAuthenticated, onSkip }: Props) {
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors text-lg select-none"
                 tabIndex={-1}
               >
-                {showPassword ? '🙈' : '👁'}
+                <Glyph name={showPassword ? 'eyeOff' : 'eye'} />
               </button>
             </div>
             {mode === 'register' && (
@@ -168,7 +169,7 @@ export default function AuthModal({ onAuthenticated, onSkip }: Props) {
           {/* Error */}
           {error && (
             <div className="bg-red-900/30 border border-red-700/40 rounded-xl p-3 mb-4 text-red-300 text-sm">
-              ⚠️ {error}
+              <Glyph name="alert" className="w-4 h-4 inline-block align-[-3px] mr-1" />{error}
             </div>
           )}
 
@@ -179,7 +180,7 @@ export default function AuthModal({ onAuthenticated, onSkip }: Props) {
             className="w-full py-3.5 bg-green-600 hover:bg-green-500 active:scale-95 text-white font-bold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed text-sm"
           >
             {loading
-              ? '⏳ Загрузка...'
+              ? 'Загрузка...'
               : mode === 'login'
               ? '→ Войти'
               : '✓ Зарегистрироваться'}
