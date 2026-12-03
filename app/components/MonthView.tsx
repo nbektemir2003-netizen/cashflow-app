@@ -207,7 +207,7 @@ export default function FactView({
       />
 
       {/* Переключатель: на экране что-то одно — расходы или доходы */}
-      <div className="grid grid-cols-2 gap-1 bg-gray-200 dark:bg-gray-800 rounded-xl p-1 mb-3">
+      <div className="grid grid-cols-2 gap-1 bg-gray-300 dark:bg-gray-800 rounded-xl p-1 mb-3">
         {([['expense', 'Расходы'], ['income', 'Доходы']] as const).map(([key, label]) => (
           <button key={key} onClick={() => { setView(key); setTxList(null) }}
             className={`py-2 rounded-lg text-sm font-semibold transition-colors ${view === key ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500'}`}>
