@@ -51,25 +51,25 @@
   to { width: 0%; }
 }
 
-/* ───────── Светлая тема: тёплый неяркий фон и контрастные цифры ─────────
+/* ───────── Светлая тема: белый фон, тонкие рамки и контрастные цифры ─────────
    Переопределяем только когда НЕТ класса .dark, тёмная тема не меняется.
    Цветные карточки банков (градиенты) эти правила не задевают. */
-html:not(.dark) body { color: #23262b; background-color: #f1eee8; }
+html:not(.dark) body { color: #111827; background-color: #ffffff; }
 
 /* поверхности */
-html:not(.dark) .bg-gray-50 { background-color: #f1eee8; }
-html:not(.dark) .bg-gray-100 { background-color: #f8f6f1; }
-html:not(.dark) .bg-gray-200 { background-color: #fffdf9; outline: 1px solid #e3ded3; outline-offset: -1px; }
-html:not(.dark) .bg-gray-300 { background-color: #e9e5dc; }
+html:not(.dark) .bg-gray-50 { background-color: #ffffff; }
+html:not(.dark) .bg-gray-100 { background-color: #ffffff; }
+html:not(.dark) .bg-gray-200 { background-color: #ffffff; outline: 1px solid #e5e7eb; outline-offset: -1px; }
+html:not(.dark) .bg-gray-300 { background-color: #eef0f3; }
 html:not(.dark) .border-gray-200,
-html:not(.dark) .border-gray-300 { border-color: #e3ded3; }
-html:not(.dark) .divide-gray-300 > :not([hidden]) ~ :not([hidden]) { border-color: #e9e5dc; }
+html:not(.dark) .border-gray-300 { border-color: #e5e7eb; }
+html:not(.dark) .divide-gray-300 > :not([hidden]) ~ :not([hidden]) { border-color: #eef0f3; }
 
 /* текст: серый темнее */
-html:not(.dark) .text-gray-900 { color: #23262b; }
+html:not(.dark) .text-gray-900 { color: #111827; }
 html:not(.dark) .text-gray-400,
-html:not(.dark) .text-gray-500 { color: #646a73; }
-html:not(.dark) .text-gray-600 { color: #4d535c; }
+html:not(.dark) .text-gray-500 { color: #5f6673; }
+html:not(.dark) .text-gray-600 { color: #4b5563; }
 
 /* смысловые цвета: насыщенные вместо бледных */
 html:not(.dark) .text-green-400, html:not(.dark) .text-green-300 { color: #1a7335; }
@@ -82,7 +82,7 @@ html:not(.dark) .text-yellow-300, html:not(.dark) .text-yellow-200 { color: #855
 /* выбранные кнопки с белым текстом на бледном фоне (в светлой теме он пропадал) */
 html:not(.dark) .bg-blue-900\/30.text-white { color: #1d55c4; }
 html:not(.dark) .bg-green-900\/30.text-white { color: #1a7335; }
-html:not(.dark) .bg-gray-300.text-white { color: #23262b; }
+html:not(.dark) .bg-gray-300.text-white { color: #111827; }
 
 /* тонированные блоки: вместо мутной полупрозрачной тёмной краски — мягкие пастельные тона */
 html:not(.dark) .bg-blue-900\/15,
@@ -134,5 +134,5 @@ html:not(.dark) .border-yellow-800\/30 { border-color: #ecdcae; }
 .dark .tile-pink { background-color: rgba(236,72,153, 0.18); color: #ff9fc6; }
 .tile-amber { background-color: #fbf0d4; color: #8a6100; }
 .dark .tile-amber { background-color: rgba(245,158,11, 0.18); color: #ffd27a; }
-.tile-gray { background-color: #e9e7e1; color: #565b63; }
+.tile-gray { background-color: #eef0f3; color: #4b5563; }
 .dark .tile-gray { background-color: rgba(148,163,184, 0.18); color: #c3ccd8; }
