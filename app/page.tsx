@@ -695,12 +695,6 @@ export default function Home() {
                 ↩
               </button>
             )}
-            <div className="text-right">
-              <div className="text-gray-600 dark:text-gray-400 text-xs">{MONTHS_RU[currentMonth]} {currentYear}</div>
-              <div className={`text-xs font-medium ${currentOpeningBalance >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                {fmt(currentOpeningBalance)}
-              </div>
-            </div>
             {userId ? (
               <button
                 onClick={handleSignOut}
@@ -752,6 +746,7 @@ export default function Home() {
             onDeleteTransaction={handleDeleteTransaction}
             onEditTransaction={handleEditTransaction}
             onSaveRecurring={handleSaveRecurring}
+            onTransfer={() => setShowTransfer(true)}
             onPrevMonth={prevMonth}
             onNextMonth={nextMonth}
           />
@@ -808,7 +803,6 @@ export default function Home() {
           sections={TABS.map(t => ({ icon: t.icon, label: t.label, active: activeTab === t.key, onClick: () => setActiveTab(t.key) }))}
           actions={[
             { icon: '🏦', label: 'Счета и остатки', onClick: () => setShowAccounts(true) },
-            { icon: '↔', label: 'Перевод между счетами', onClick: () => setShowTransfer(true) },
             { icon: '⚡', label: 'Автоматизация', onClick: () => setShowAutomation(true) },
             { icon: isLight ? '🌙' : '☀️', label: isLight ? 'Тёмная тема' : 'Светлая тема', onClick: toggleTheme },
           ]}

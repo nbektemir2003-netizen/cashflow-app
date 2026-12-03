@@ -19,6 +19,7 @@ interface Props {
   onDeleteTransaction: (id: string) => void
   onEditTransaction: (t: Transaction) => void
   onSaveRecurring: (r: RecurringPayment[]) => void
+  onTransfer: () => void
   onPrevMonth: () => void
   onNextMonth: () => void
 }
@@ -34,7 +35,7 @@ export default function FactView({
   year, month, annualPlan, transactions, categories,
   accounts, recurring,
   onAddTransaction, onDeleteTransaction, onEditTransaction,
-  onSaveRecurring,
+  onSaveRecurring, onTransfer,
   onPrevMonth, onNextMonth,
 }: Props) {
   const [addModal, setAddModal] = useState<AddModalState | null>(null)
@@ -205,6 +206,14 @@ export default function FactView({
         categories={categories}
         onChange={onEditTransaction}
       />
+
+      {/* Перевод между счетами — частое действие, поэтому прямо на экране месяца */}
+      {accounts.length > 1 && (
+        <button onClick={onTransfer}
+          className="w-full mb-3 py-2.5 rounded-xl text-sm font-semibold text-blue-400 bg-blue-900/20 border border-blue-800/30 hover:bg-blue-900/40 transition-colors">
+          ↔ Перевод между счетами
+        </button>
+      )}
 
       {/* Переключатель: на экране что-то одно — расходы или доходы */}
       <div className="grid grid-cols-2 gap-1 bg-gray-300 dark:bg-gray-800 rounded-xl p-1 mb-3">
