@@ -490,7 +490,7 @@ export default function Home() {
     // (см. такую же логику в getAccountOpeningBalance и MonthView.getAccountBalance).
     const prevDepositTopUps = prevTx
       .filter(t => t.categoryId === DEPOSIT_TOPUP_CATEGORY_ID && t.accountId !== DEPOSIT_ACCOUNT_ID)
-      .reduce((s, t) => s + Math.abs(t.amount), 0)
+      .reduce((s, t) => s + t.amount, 0) // «Вычесть» (сумма с минусом) уменьшает депозит
     return prevOpening + prevIncome - prevExpense + prevDepositTopUps
   }
 
