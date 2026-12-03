@@ -1,9 +1,11 @@
 'use client'
 
+import { EmojiGlyph } from './Icon'
 import { useState } from 'react'
 import { Account } from '../lib/types'
 import { fmt } from '../lib/data'
 import { isSavings, accountStyle } from '../lib/accounts'
+import type { BankMismatch } from '../lib/reconcile'
 import { sanitizeAmountInput, parseAmount, displayAmountInput } from '../lib/amount'
 
 export interface AccountFormData {
@@ -19,6 +21,7 @@ interface Props {
   balances: Record<string, number>
   flows: Record<string, { income: number; expense: number }>
   monthLabel: string
+  mismatches: Record<string, BankMismatch>
   opening: number // начальный остаток выбранного месяца
   onSetOpening: (amount: number) => void
   onTransfer: () => void
@@ -31,7 +34,7 @@ interface Props {
 const ICONS = ['💳', '💵', '🏦', '🐖', '💰', '💎', '📱', '🏠', '🚗', '🛒']
 const BANKS = ['kaspi', 'freedom', 'halyk', 'jusan', 'bcc']
 
-export default function AccountsModal({ accounts, balances, flows, monthLabel, opening, onSetOpening, onTransfer, onAdd, onUpdate, onDelete, onClose }: Props) {
+export default function AccountsModal({ accounts, balances, flows, monthLabel, mismatches, opening, onSetOpening, onTransfer, onAdd, onUpdate, onDelete, onClose }: Props) {
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [error, setError] = useState('')
   const defaultId = accounts[0]?.id
@@ -92,7 +95,7 @@ export default function AccountsModal({ accounts, balances, flows, monthLabel, o
         <div className="text-gray-600 dark:text-gray-400 text-xs mb-1.5">Значок</div>
         <div className="flex flex-wrap gap-1.5">
           {ICONS.map(i => (
-            <button key={i} onClick={() => setIcon(i)} className={`w-9 h-9 rounded-lg border text-lg flex items-center justify-center ${icon === i ? 'border-green-500 bg-green-900/30' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-900'}`}>{i}</button>
+            <button key={i} onClick={() => setIcon(i)} className={`w-9 h-9 rounded-lg border text-lg flex items-center justify-center ${icon === i ? 'border-green-500 bg-green-900/30' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-900'}`}><EmojiGlyph emoji={i} /></button>
           ))}
         </div>
       </div>
@@ -186,7 +189,7 @@ export default function AccountsModal({ accounts, balances, flows, monthLabel, o
                 <div onClick={() => open(a.id)} className={`rounded-2xl p-4 text-white bg-gradient-to-br ${st.card} shadow-lg cursor-pointer`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center text-xl flex-shrink-0">{a.icon}</div>
+                      <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center text-xl flex-shrink-0"><EmojiGlyph emoji={a.icon} className="w-6 h-6" /></div>
                       <div className="min-w-0">
                         <div className="font-bold text-lg leading-tight truncate">{a.name}</div>
                         <div className="text-white/70 text-[11px] mt-0.5 truncate">
@@ -204,6 +207,12 @@ export default function AccountsModal({ accounts, balances, flows, monthLabel, o
                     <div><span className="text-white/70 text-xs">Расходы ↗ </span><b>{fmt(f.expense)}</b></div>
                   </div>
                 </div>
+                {mismatches[a.id] && (
+                  <div className="mt-2 rounded-xl border border-yellow-800/30 bg-yellow-900/20 p-3 text-xs leading-relaxed text-gray-700 dark:text-gray-300">
+                    ⚠ <b>Не сходится с банком на {fmt(Math.abs(mismatches[a.id].diff))}.</b> По уведомлению от {new Date(mismatches[a.id].at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} в банке {fmt(mismatches[a.id].bank)}, в Финике было {fmt(mismatches[a.id].app)}.
+                    {mismatches[a.id].diff < 0 ? ' Возможно, не записался расход.' : ' Возможно, не записалось поступление.'} Остаток сам не меняется.
+                  </div>
+                )}
                 {editing === a.id && (
                   <>
                     {Form()}

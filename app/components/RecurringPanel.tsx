@@ -1,5 +1,6 @@
 'use client'
 
+import { IconTile, EmojiGlyph } from './Icon'
 import { useState } from 'react'
 import { Account, Category, RecurringPayment } from '../lib/types'
 import { fmt, CURRENCY } from '../lib/data'
@@ -77,7 +78,7 @@ export default function RecurringPanel({ recurring, accounts, categories, onSave
             const acc = accounts.find(a => a.id === r.accountId)
             return (
               <div key={r.id} className={`bg-gray-200 dark:bg-gray-800 rounded-xl p-3 flex items-center gap-3 transition-opacity ${!r.active ? 'opacity-50' : ''}`}>
-                <span className="text-xl">{cat?.icon ?? '?'}</span>
+                <IconTile emoji={cat?.icon ?? '?'} size="sm" />
                 <div className="flex-1 min-w-0">
                   <div className="text-gray-900 dark:text-white text-sm">{cat?.name ?? r.categoryId}</div>
                   <div className="text-gray-500 text-xs">
@@ -109,7 +110,7 @@ export default function RecurringPanel({ recurring, accounts, categories, onSave
                 {expenseCategories.map(c => (
                   <button key={c.id} onClick={() => setNewCatId(c.id)}
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl border text-sm transition-all text-left ${newCatId === c.id ? 'border-blue-500 bg-blue-900/30 text-white' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-500'}`}>
-                    <span>{c.icon}</span><span>{c.name}</span>
+                    <EmojiGlyph emoji={c.icon} className="w-4 h-4" /><span>{c.name}</span>
                   </button>
                 ))}
               </div>
@@ -122,7 +123,7 @@ export default function RecurringPanel({ recurring, accounts, categories, onSave
                   {accounts.map(a => (
                     <button key={a.id} onClick={() => setNewAccId(a.id)}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-sm transition-all ${newAccId === a.id ? 'border-blue-500 bg-blue-900/30 text-white' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-500'}`}>
-                      <span>{a.icon}</span><span>{a.name}</span>
+                      <EmojiGlyph emoji={a.icon} className="w-4 h-4" /><span>{a.name}</span>
                     </button>
                   ))}
                 </div>

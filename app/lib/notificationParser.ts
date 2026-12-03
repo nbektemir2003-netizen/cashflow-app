@@ -123,3 +123,11 @@ export function parseNotification(input: string): ParsedNotification {
   merchant = merchant.replace(/^перевод(?:\s+|$)/i, '')
   return { kind: isIncome ? 'income' : 'expense', amount: hit.value, merchant }
 }
+
+// Остаток карты из уведомления: «Доступно 2 465 677,38 ₸», «Доступно: 82 897,53 ₸», «Баланс 5 000 KZT».
+// «Лимит» сюда не входит: это не остаток денег.
+export function parseBankBalance(input: string): number | null {
+  const text = (input || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ')
+  const hit = findAmounts(text).find(a => /(доступно|баланс|остаток|на счету|available|balance)\s*:?\s*$/i.test(text.slice(Math.max(0, a.start - 16), a.start)))
+  return hit ? hit.value : null
+}

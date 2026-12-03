@@ -1,5 +1,6 @@
 'use client'
 
+import { IconTile, EmojiGlyph } from './Icon'
 import { useState } from 'react'
 import { Category, CategoryGroup } from '../lib/types'
 
@@ -87,7 +88,7 @@ export default function CategoryModal({ initial, onSave, onClose }: Props) {
                   icon === em && !customIcon ? 'bg-green-700 ring-2 ring-green-500' : 'bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700'
                 }`}
               >
-                {em}
+                <EmojiGlyph emoji={em} />
               </button>
             ))}
           </div>
@@ -102,7 +103,7 @@ export default function CategoryModal({ initial, onSave, onClose }: Props) {
 
         {/* Preview */}
         <div className="bg-gray-200 dark:bg-gray-800 rounded-xl p-3 flex items-center gap-3 mb-4">
-          <span className="text-2xl">{customIcon || icon}</span>
+          <IconTile emoji={customIcon || icon} />
           <span className="text-gray-900 dark:text-white text-sm">{name || 'Название категории'}</span>
         </div>
 

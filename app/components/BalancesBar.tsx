@@ -1,4 +1,5 @@
 import { Account } from '../lib/types'
+import { EmojiGlyph } from './Icon'
 import { fmt } from '../lib/data'
 import { isSavings, accountStyle } from '../lib/accounts'
 
@@ -7,12 +8,13 @@ interface Props {
   balances: Record<string, number>
   opening: number
   closing: number
+  mismatches?: Record<string, { bank: number }> // карты, где остаток не сходится с банком
   onOpenAccounts?: () => void
 }
 
 // Компактная полоса остатков, закреплённая в шапке: карты и наличные, начальный и конечный остаток.
 // Накопления (депозит) здесь не показываются — они на экране «Счета и остатки», но входят в итог.
-export default function BalancesBar({ accounts, balances, opening, closing, onOpenAccounts }: Props) {
+export default function BalancesBar({ accounts, balances, opening, closing, mismatches, onOpenAccounts }: Props) {
   const cards = accounts.filter(a => !isSavings(a))
   const hasSavings = accounts.some(isSavings)
   return (
@@ -30,8 +32,13 @@ export default function BalancesBar({ accounts, balances, opening, closing, onOp
                 title="Счета: переименовать, добавить карту"
                 className={`min-w-0 text-left rounded-xl px-3 py-2 bg-gradient-to-br shadow-sm active:scale-[0.98] transition-transform ${accountStyle(a).card}`}
               >
-                <div className="text-white/80 text-xs leading-none truncate">{a.icon} {a.name}</div>
+                <div className="flex items-center gap-1.5 text-white/80 text-xs leading-none">
+                  <EmojiGlyph emoji={a.icon} className="w-4 h-4 flex-shrink-0" /><span className="truncate">{a.name}</span>
+                </div>
                 <div className={`font-bold mt-1.5 whitespace-nowrap tabular-nums leading-tight ${long ? 'text-[15px]' : 'text-base'} ${bal >= 0 ? 'text-white' : 'text-red-200'}`}>{fmt(bal)}</div>
+                {mismatches?.[a.id] && (
+                  <div className="mt-1 text-[11px] leading-tight font-medium text-yellow-950 bg-yellow-300 rounded-md px-1.5 py-0.5 whitespace-nowrap overflow-hidden text-ellipsis">⚠ в банке {fmt(mismatches[a.id].bank)}</div>
+                )}
               </button>
             )
           })}

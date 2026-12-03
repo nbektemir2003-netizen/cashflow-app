@@ -1,5 +1,6 @@
 'use client'
 
+import { IconTile, EmojiGlyph } from './Icon'
 import { useState, useEffect } from 'react'
 import { CURRENCY } from '../lib/data'
 import { Account } from '../lib/types'
@@ -41,7 +42,7 @@ export default function AmountModal({ categoryName, categoryIcon, type, accounts
       <div className="bg-gray-100 dark:bg-gray-900 rounded-t-2xl p-6 w-full max-w-md border-t border-gray-300 dark:border-gray-700" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
-            <span className="text-2xl">{categoryIcon}</span>
+            <IconTile emoji={categoryIcon} size="lg" />
             <div>
               <div className="text-gray-600 dark:text-gray-400 text-xs">{isAdd ? '+ Добавить' : '− Вычесть'}</div>
               <div className="text-gray-900 dark:text-white font-semibold">{categoryName}</div>
@@ -57,7 +58,7 @@ export default function AmountModal({ categoryName, categoryIcon, type, accounts
               {accounts.map(a => (
                 <button key={a.id} onClick={() => setAccountId(a.id)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-sm transition-all ${accountId === a.id ? 'border-blue-500 bg-blue-900/30 text-white' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-500'}`}>
-                  <span>{a.icon}</span><span>{a.name}</span>
+                  <EmojiGlyph emoji={a.icon} className="w-4 h-4" /><span>{a.name}</span>
                 </button>
               ))}
             </div>

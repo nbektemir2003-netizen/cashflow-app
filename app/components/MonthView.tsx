@@ -1,5 +1,6 @@
 'use client'
 
+import { IconTile } from './Icon'
 import { useState } from 'react'
 import { MONTHS_RU, fmt, UNSORTED_CATEGORY_ID, UNSORTED_INCOME_CATEGORY_ID } from '../lib/data'
 import { AnnualPlan, Transaction, Category, Account, RecurringPayment } from '../lib/types'
@@ -168,7 +169,7 @@ export default function FactView({
               if (!cat) return null
               return (
                 <div key={r.id} className="flex items-center gap-2">
-                  <span className="text-base">{cat.icon}</span>
+                  <IconTile emoji={cat.icon} size="sm" />
                   <div className="flex-1 min-w-0">
                     <span className="text-gray-900 dark:text-white text-sm">{cat.name}</span>
                     {acc && <span className="text-gray-500 text-xs ml-1">· {acc.icon} {acc.name}</span>}
@@ -234,14 +235,14 @@ export default function FactView({
               ...(mandatoryOverspend + currentOverspend > 0 ? [{ label: 'Всего перерасход', value: fmt(round2(mandatoryOverspend + currentOverspend)), tone: 'bad' as const }] : []),
             ]}
           />
-          <CategorySection title="🔒 ОБЯЗАТЕЛЬНЫЕ" titleColor="text-orange-400" barColor="orange"
+          <CategorySection title="ОБЯЗАТЕЛЬНЫЕ" titleColor="text-orange-400" barColor="orange"
             total={totalMandatoryActual} totalPlanned={totalMandatoryPlanned} overspend={mandatoryOverspend}
             categories={mandatoryCategories} annualPlan={annualPlan} getActual={getActual} getCategoryTx={getCategoryTx}
             type="expense" txListOpen={txList} onToggleTxList={id => setTxList(txList === id ? null : id)}
             onAdd={cat => openAddModal(cat, 'add')} onSubtract={cat => openAddModal(cat, 'subtract')}
             onEditTx={tx => setEditModal(tx)} onDeleteTx={onDeleteTransaction}
           />
-          <CategorySection title="🛒 ТЕКУЩИЕ" titleColor="text-red-400" barColor="red"
+          <CategorySection title="ТЕКУЩИЕ" titleColor="text-red-400" barColor="red"
             total={totalCurrentActual} totalPlanned={totalCurrentPlanned} overspend={currentOverspend}
             categories={currentCategories} annualPlan={annualPlan} getActual={getActual} getCategoryTx={getCategoryTx}
             type="expense" txListOpen={txList} onToggleTxList={id => setTxList(txList === id ? null : id)}
@@ -255,7 +256,7 @@ export default function FactView({
             label="Получено" actual={totalIncomeActual} planned={totalIncomePlanned}
             rows={incomeShortfall > 0 ? [{ label: 'Не хватает', value: fmt(incomeShortfall), tone: 'bad' as const }] : []}
           />
-          <CategorySection title="💰 ДОХОДЫ" titleColor="text-green-400" barColor="green"
+          <CategorySection title="ДОХОДЫ" titleColor="text-green-400" barColor="green"
             total={totalIncomeActual} totalPlanned={totalIncomePlanned} overspend={0}
             categories={incomeCategories} annualPlan={annualPlan} getActual={getActual} getCategoryTx={getCategoryTx}
             type="income" txListOpen={txList} onToggleTxList={id => setTxList(txList === id ? null : id)}
@@ -424,7 +425,7 @@ function CategorySection({
             <div key={cat.id}>
               <button onClick={() => onToggleTxList(cat.id)} aria-expanded={isOpen} className="w-full text-left px-3 py-2">
                 <div className="flex items-center gap-3">
-                  <span className="text-lg flex-shrink-0">{cat.icon}</span>
+                  <IconTile emoji={cat.icon} />
                   <div className="flex-1 min-w-0">
                     <div className="text-gray-900 dark:text-white text-sm font-medium truncate">{cat.name}</div>
                     <div className="text-xs text-gray-500 whitespace-nowrap">

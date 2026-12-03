@@ -1,5 +1,6 @@
 'use client'
 
+import { IconTile } from './Icon'
 import { useState, useEffect, useRef } from 'react'
 import { fmt, CURRENCY, MONTHS_RU_SHORT, MONTHS_RU, DEPOSIT_TOPUP_CATEGORY_ID, UNSORTED_CATEGORY_ID, UNSORTED_INCOME_CATEGORY_ID } from '../lib/data'
 import { AnnualPlan, Category, CategoryGroup } from '../lib/types'
@@ -398,7 +399,7 @@ function PlanSection({
           return (
             <div key={cat.id} className="bg-gray-200 dark:bg-gray-800 rounded-xl overflow-hidden">
               <div className="px-3 py-2 flex items-center gap-2">
-                <span className="text-lg flex-shrink-0">{cat.icon}</span>
+                <IconTile emoji={cat.icon} size="sm" />
                 <div className="flex-1 min-w-0">
                   <div className="text-gray-900 dark:text-white text-sm truncate">{cat.name}</div>
                   {hasNote && !isExpanded && (

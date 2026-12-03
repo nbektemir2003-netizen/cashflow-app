@@ -35,6 +35,10 @@ import NotificationToast from './components/NotificationToast'
 import AuthModal from './components/AuthModal'
 import OnboardingModal from './components/OnboardingModal'
 import SideMenu from './components/SideMenu'
+import QuickAddModal from './components/QuickAddModal'
+import { Glyph } from './components/Icon'
+import { loadWalletLog, WalletLogRow } from './lib/walletLog'
+import { findBankMismatches } from './lib/reconcile'
 import TransferModal from './components/TransferModal'
 import BalancesBar from './components/BalancesBar'
 import InstallHint from './components/InstallHint'
@@ -48,9 +52,9 @@ type Tab = 'fact' | 'plan' | 'history'
 type AppMode = 'checking' | 'auth' | 'app'
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
-  { key: 'fact', label: 'Месяц', icon: '📅' },
-  { key: 'plan', label: 'План', icon: '📋' },
-  { key: 'history', label: 'История', icon: '📈' },
+  { key: 'fact', label: 'Месяц', icon: 'calendar' },
+  { key: 'plan', label: 'План', icon: 'plan' },
+  { key: 'history', label: 'История', icon: 'history' },
 ]
 
 export default function Home() {
@@ -92,6 +96,8 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<Tab>('fact')
   const [showMenu, setShowMenu] = useState(false)
   const [showTransfer, setShowTransfer] = useState(false)
+  const [showQuickAdd, setShowQuickAdd] = useState(false)
+  const [bankRows, setBankRows] = useState<WalletLogRow[]>([]) // уведомления банков — для сверки остатков
 
   const [monthlyPlans, setMonthlyPlans] = useState<MonthlyPlans>({})
   const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -169,8 +175,10 @@ export default function Home() {
     const refresh = async () => {
       if (document.visibilityState !== 'visible') return
       if (Date.now() - lastLocalWrite.current < 15000) return
+      const log = await loadWalletLog(50)
       const cloudTx = await cloudLoadTransactions(userId)
       if (stopped || cloudTx === null) return
+      if (!log.error) setBankRows(log.rows)
       const q = getSyncQueue()
       const prev = txRef.current
       const merged = mergeWithQueue(cloudTx, prev, q.txUp, q.txDel)
@@ -181,6 +189,7 @@ export default function Home() {
     }
     const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
     document.addEventListener('visibilitychange', onVisible)
+    refresh()
     const timer = setInterval(refresh, 45000)
     return () => { stopped = true; document.removeEventListener('visibilitychange', onVisible); clearInterval(timer) }
   }, [appMode, userId])
@@ -616,6 +625,19 @@ export default function Home() {
     accounts.map(a => [a.id, computeAccountFlows({ accountId: a.id, accounts, categories, transactions, year: currentYear, month: currentMonth })]),
   )
 
+  // Сверка с банком — только для текущего месяца
+  const today = new Date()
+  const bankMismatches = userId && currentYear === today.getFullYear() && currentMonth === today.getMonth()
+    ? findBankMismatches({ rows: bankRows, accounts, categories, transactions, transfers, balances: accountBalances })
+    : {}
+
+  // Время операции в выбранном месяце (день и время — текущие)
+  const timestampInSelectedMonth = () => {
+    const n = new Date()
+    const day = Math.min(n.getDate(), new Date(currentYear, currentMonth + 1, 0).getDate())
+    return new Date(currentYear, currentMonth, day, n.getHours(), n.getMinutes(), n.getSeconds(), n.getMilliseconds()).getTime()
+  }
+
   const commitAccounts = (next: Account[]) => {
     setAccounts(next)
     saveAccounts(next)
@@ -709,12 +731,12 @@ export default function Home() {
 
         {/* Закреплённые остатки — видны при прокрутке во вкладках План / Месяц */}
         {activeTab !== 'history' && (
-          <BalancesBar accounts={accounts} balances={accountBalances} opening={currentOpeningBalance} closing={totalClosing} onOpenAccounts={() => setShowAccounts(true)} />
+          <BalancesBar accounts={accounts} balances={accountBalances} opening={currentOpeningBalance} closing={totalClosing} mismatches={bankMismatches} onOpenAccounts={() => setShowAccounts(true)} />
         )}
       </header>
 
       {/* Content */}
-      <main className="flex-1 max-w-lg mx-auto w-full px-4 py-4 pb-8">
+      <main className="flex-1 max-w-lg mx-auto w-full px-4 py-4 pb-28">
         <InstallHint />
         {activeTab === 'fact' && (
           <FactView
@@ -757,6 +779,7 @@ export default function Home() {
           balances={accountBalances}
           flows={accountFlows}
           monthLabel={`${MONTHS_RU[currentMonth]} ${currentYear}`}
+          mismatches={bankMismatches}
           opening={currentOpeningBalance}
           onSetOpening={handleSetOpeningBalance}
           onTransfer={() => setShowTransfer(true)}
@@ -767,14 +790,36 @@ export default function Home() {
         />
       )}
 
+      {/* Быстрый расход: круглая кнопка внизу справа */}
+      {activeTab === 'fact' && (
+        <button
+          onClick={() => setShowQuickAdd(true)}
+          aria-label="Добавить расход или доход"
+          className="fixed z-30 right-4 w-16 h-16 rounded-full text-white shadow-lg shadow-black/30 flex items-center justify-center active:scale-95 transition-transform"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 20px)', backgroundColor: '#0b6b4f' }}
+        >
+          <Glyph name="plus" className="w-8 h-8" strokeWidth={2.2} />
+        </button>
+      )}
+
+      {showQuickAdd && (
+        <QuickAddModal
+          categories={categories}
+          accounts={accounts}
+          transactions={transactions}
+          onSave={d => {
+            handleAddTransaction({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, ...d, timestamp: timestampInSelectedMonth() })
+            setShowQuickAdd(false)
+          }}
+          onClose={() => setShowQuickAdd(false)}
+        />
+      )}
+
       {showTransfer && (
         <TransferModal
           accounts={accounts}
           onSave={t => {
-            // Перевод попадает в выбранный месяц (день и время — текущие)
-            const n = new Date()
-            const day = Math.min(n.getDate(), new Date(currentYear, currentMonth + 1, 0).getDate())
-            handleAddTransfer({ ...t, timestamp: new Date(currentYear, currentMonth, day, n.getHours(), n.getMinutes(), n.getSeconds(), n.getMilliseconds()).getTime() })
+            handleAddTransfer({ ...t, timestamp: timestampInSelectedMonth() })
             setShowTransfer(false)
           }}
           onClose={() => setShowTransfer(false)}
@@ -783,14 +828,14 @@ export default function Home() {
 
       {showMenu && (
         <SideMenu
-          sections={TABS.map(t => ({ icon: t.icon, label: t.label, active: activeTab === t.key, onClick: () => setActiveTab(t.key) }))}
+          sections={TABS.map(t => ({ icon: t.icon, tone: 'green', label: t.label, active: activeTab === t.key, onClick: () => setActiveTab(t.key) }))}
           actions={[
-            { icon: '🏦', label: 'Счета и остатки', onClick: () => setShowAccounts(true) },
-            { icon: '⚡', label: 'Автоматизация', onClick: () => setShowAutomation(true) },
-            { icon: isLight ? '🌙' : '☀️', label: isLight ? 'Тёмная тема' : 'Светлая тема', onClick: toggleTheme },
+            { icon: 'wallet', tone: 'blue', label: 'Счета и остатки', onClick: () => setShowAccounts(true) },
+            { icon: 'bolt', tone: 'amber', label: 'Автоматизация', onClick: () => setShowAutomation(true) },
+            { icon: isLight ? 'theme' : 'sun', tone: 'purple', label: isLight ? 'Тёмная тема' : 'Светлая тема', onClick: toggleTheme },
             userId
-              ? { icon: '🚪', label: 'Выйти из аккаунта', onClick: () => { if (window.confirm(`Выйти из аккаунта ${userEmail ?? ''}?`)) handleSignOut() } }
-              : { icon: '☁', label: 'Войти для синхронизации', onClick: () => setAppMode('auth') },
+              ? { icon: 'logout', tone: 'red', label: 'Выйти из аккаунта', onClick: () => { if (window.confirm(`Выйти из аккаунта ${userEmail ?? ''}?`)) handleSignOut() } }
+              : { icon: 'cloud', tone: 'green', label: 'Войти для синхронизации', onClick: () => setAppMode('auth') },
           ]}
           onClose={() => setShowMenu(false)}
         />
@@ -815,7 +860,7 @@ export default function Home() {
       )}
 
       {/* Notifications */}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs">
+      <div className="fixed bottom-24 right-4 z-50 flex flex-col gap-2 max-w-xs">
         {notifications.map(n => (
           <NotificationToast
             key={n.id}

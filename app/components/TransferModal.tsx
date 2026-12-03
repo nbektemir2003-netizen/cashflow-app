@@ -1,5 +1,6 @@
 'use client'
 
+import { EmojiGlyph } from './Icon'
 import { useState } from 'react'
 import { Account, Transfer } from '../lib/types'
 import { CURRENCY } from '../lib/data'
@@ -52,7 +53,7 @@ export default function TransferModal({ accounts, onSave, onClose }: Props) {
               {accounts.map(a => (
                 <button key={a.id} onClick={() => setFromId(a.id)}
                   className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl border text-sm transition-all ${fromId === a.id ? 'border-blue-500 bg-blue-900/30 text-white' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-500'}`}>
-                  <span>{a.icon}</span><span>{a.name}</span>
+                  <EmojiGlyph emoji={a.icon} className="w-4 h-4" /><span>{a.name}</span>
                 </button>
               ))}
             </div>
@@ -64,7 +65,7 @@ export default function TransferModal({ accounts, onSave, onClose }: Props) {
               {accounts.map(a => (
                 <button key={a.id} onClick={() => setToId(a.id)}
                   className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl border text-sm transition-all ${toId === a.id ? 'border-green-500 bg-green-900/30 text-white' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-500'}`}>
-                  <span>{a.icon}</span><span>{a.name}</span>
+                  <EmojiGlyph emoji={a.icon} className="w-4 h-4" /><span>{a.name}</span>
                 </button>
               ))}
             </div>
@@ -76,9 +77,9 @@ export default function TransferModal({ accounts, onSave, onClose }: Props) {
         {/* Preview */}
         {fromAcc && toAcc && fromId !== toId && (
           <div className="bg-gray-200 dark:bg-gray-800 rounded-xl p-3 mb-4 flex items-center justify-center gap-2 text-sm">
-            <span>{fromAcc.icon}</span><span className="text-gray-900 dark:text-white">{fromAcc.name}</span>
+            <EmojiGlyph emoji={fromAcc.icon} className="w-4 h-4" /><span className="text-gray-900 dark:text-white">{fromAcc.name}</span>
             <span className="text-gray-500">→</span>
-            <span>{toAcc.icon}</span><span className="text-gray-900 dark:text-white">{toAcc.name}</span>
+            <EmojiGlyph emoji={toAcc.icon} className="w-4 h-4" /><span className="text-gray-900 dark:text-white">{toAcc.name}</span>
           </div>
         )}
 

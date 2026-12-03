@@ -1,7 +1,10 @@
 'use client'
 
+import { IconTile, Glyph } from './Icon'
+
 export interface MenuItem {
-  icon: string
+  icon: string // название рисунка из Icon.tsx
+  tone: string
   label: string
   active?: boolean
   onClick: () => void
@@ -15,15 +18,18 @@ interface Props {
 
 // Меню, раскрывающееся слева. Любой пункт закрывает меню.
 export default function SideMenu({ sections, actions, onClose }: Props) {
-  const Item = (it: MenuItem) => (
-    <button key={it.label} onClick={() => { onClose(); it.onClick() }}
-      aria-current={it.active ? 'page' : undefined}
-      className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-medium text-left transition-colors ${
-        it.active ? 'bg-green-600/20 text-green-400' : 'text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-800'
-      }`}>
-      <span className="text-lg w-6 text-center">{it.icon}</span>
-      <span>{it.label}</span>
-    </button>
+  const Group = ({ items }: { items: MenuItem[] }) => (
+    <div className="rounded-2xl bg-gray-200 dark:bg-gray-800 overflow-hidden divide-y divide-gray-300 dark:divide-gray-700/60">
+      {items.map(it => (
+        <button key={it.label} onClick={() => { onClose(); it.onClick() }}
+          aria-current={it.active ? 'page' : undefined}
+          className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left ${it.active ? 'bg-green-900/20 font-bold' : 'font-medium'} text-gray-900 dark:text-white`}>
+          <IconTile name={it.icon} tone={it.tone} size="sm" />
+          <span className="flex-1">{it.label}</span>
+          <Glyph name="chevron" className="w-4 h-4 text-gray-500" />
+        </button>
+      ))}
+    </div>
   )
   return (
     <div className="fixed inset-0 z-50 bg-black/70" onClick={onClose}>
@@ -33,9 +39,9 @@ export default function SideMenu({ sections, actions, onClose }: Props) {
           <span className="text-gray-900 dark:text-white font-bold text-lg">💸 Финик</span>
           <button onClick={onClose} aria-label="Закрыть меню" className="text-gray-500 w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-300 dark:hover:bg-gray-700">✕</button>
         </div>
-        <div className="space-y-1">{sections.map(Item)}</div>
-        <div className="h-px bg-gray-300 dark:bg-gray-700 my-3" />
-        <div className="space-y-1">{actions.map(Item)}</div>
+        <Group items={sections} />
+        <div className="h-3" />
+        <Group items={actions} />
       </nav>
     </div>
   )

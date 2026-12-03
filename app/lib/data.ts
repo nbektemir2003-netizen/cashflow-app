@@ -65,8 +65,10 @@ export const MONTHS_RU_SHORT = [
 export const CURRENCY = '₸'
 
 export function fmt(n: number): string {
-  const abs = Math.abs(n)
-  return (n < 0 ? '−' : '') + abs.toLocaleString('ru-RU') + ' ₸'
+  const abs = Math.round(Math.abs(n) * 100) / 100
+  // Есть копейки — показываем две цифры: «2 457 567,30», а не «2 457 567,3»
+  const digits = Number.isInteger(abs) ? 0 : 2
+  return (n < 0 && abs > 0 ? '−' : '') + abs.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: 2 }) + ' ₸'
 }
 
 export const EXAMPLE_PLAN: AnnualPlan = {

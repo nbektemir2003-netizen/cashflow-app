@@ -116,3 +116,23 @@ html:not(.dark) .border-red-800\/40,
 html:not(.dark) .border-red-800\/60,
 html:not(.dark) .border-red-900\/50 { border-color: #f0c9c3; }
 html:not(.dark) .border-yellow-800\/30 { border-color: #ecdcae; }
+
+/* квадраты значков (components/Icon.tsx) */
+.tile-blue { background-color: #e3ecfd; color: #2456c9; }
+.dark .tile-blue { background-color: rgba(59,130,246, 0.18); color: #8ab4ff; }
+.tile-red { background-color: #fde5e3; color: #c0362c; }
+.dark .tile-red { background-color: rgba(239,68,68, 0.18); color: #ff9c94; }
+.tile-green { background-color: #e1f3e4; color: #1f7a3d; }
+.dark .tile-green { background-color: rgba(34,197,94, 0.18); color: #7ee2a0; }
+.tile-orange { background-color: #fdebdc; color: #b85a12; }
+.dark .tile-orange { background-color: rgba(249,115,22, 0.18); color: #ffb47a; }
+.tile-purple { background-color: #ede7fb; color: #6a45b8; }
+.dark .tile-purple { background-color: rgba(168,85,247, 0.18); color: #c9a6ff; }
+.tile-teal { background-color: #dff2f0; color: #12766d; }
+.dark .tile-teal { background-color: rgba(20,184,166, 0.18); color: #74dcd0; }
+.tile-pink { background-color: #fbe6ef; color: #b23a6a; }
+.dark .tile-pink { background-color: rgba(236,72,153, 0.18); color: #ff9fc6; }
+.tile-amber { background-color: #fbf0d4; color: #8a6100; }
+.dark .tile-amber { background-color: rgba(245,158,11, 0.18); color: #ffd27a; }
+.tile-gray { background-color: #e9e7e1; color: #565b63; }
+.dark .tile-gray { background-color: rgba(148,163,184, 0.18); color: #c3ccd8; }
