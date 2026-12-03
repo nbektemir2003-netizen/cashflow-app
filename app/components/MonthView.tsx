@@ -479,6 +479,9 @@ function CategorySection({
           const pct = planned > 0 ? Math.min((actual / planned) * 100, 100) : actual > 0 ? 100 : 0
           const isOver = type === 'expense' && planned > 0 && Math.round(actual) > Math.round(planned)
           const isOpen = txListOpen === cat.id
+          // Остаток по плану: у расходов — сколько ещё можно потратить, у доходов — сколько получено сверх плана
+          // (с минусом — перерасход или недополучено)
+          const left = Math.round((type === 'income' ? actual - planned : planned - actual) * 100) / 100
           return (
             <div key={cat.id} className={`bg-gray-200 dark:bg-gray-800 rounded-xl overflow-hidden ${isOver ? 'ring-1 ring-red-500/30' : ''}`}>
               <div className="p-3">
@@ -488,7 +491,6 @@ function CategorySection({
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-gray-900 dark:text-white text-sm font-medium truncate">{cat.name}</span>
                       <div className="flex items-center gap-1.5 flex-shrink-0">
-                        {isOver && <span className="text-red-400 text-xs bg-red-900/30 px-1.5 py-0.5 rounded">⚠ превышен</span>}
                         {txs.length > 0 && (
                           <span className={`text-xs px-1.5 py-0.5 rounded transition-colors ${isOpen ? barColor === 'green' ? 'bg-green-800/50 text-green-300' : barColor === 'orange' ? 'bg-orange-800/50 text-orange-300' : 'bg-red-800/50 text-red-300' : 'bg-gray-300 dark:bg-gray-700 text-gray-500'}`}>
                             {txs.length} {isOpen ? '▲' : '▼'}
@@ -496,9 +498,14 @@ function CategorySection({
                         )}
                       </div>
                     </div>
-                    <div className="flex justify-between text-xs text-gray-500 mt-0.5">
+                    <div className="flex justify-between items-end gap-2 text-xs text-gray-500 mt-0.5">
                       <span>факт: <span className={type === 'income' ? 'text-green-400' : isOver ? 'text-red-400' : 'text-gray-700 dark:text-gray-300'}>{fmt(actual)}</span></span>
-                      <span>{planned > 0 ? `план: ${fmt(planned)}` : 'план не задан'}</span>
+                      <span className="text-right">
+                        {planned > 0 && (
+                          <span className={`block text-sm font-semibold whitespace-nowrap ${left >= 0 ? 'text-green-400' : 'text-red-400'}`}>{left >= 0 ? '+' : ''}{fmt(left)}</span>
+                        )}
+                        <span className="block whitespace-nowrap">{planned > 0 ? `план: ${fmt(planned)}` : 'план не задан'}</span>
+                      </span>
                     </div>
                     {(planned > 0 || actual !== 0) && (
                       <div className="mt-2 w-full bg-gray-300 dark:bg-gray-700 rounded-full h-1">

@@ -30,7 +30,6 @@ import {
 import { supabase } from './lib/supabase'
 import FactView from './components/MonthView'
 import AnnualPlanView from './components/AnnualPlanView'
-import ReportView from './components/ReportView'
 import HistoryView from './components/HistoryView'
 import NotificationToast from './components/NotificationToast'
 import AuthModal from './components/AuthModal'
@@ -43,13 +42,12 @@ import { computeAccountBalance, computeAccountFlows } from './lib/balances'
 import { isSavings, newAccountId } from './lib/accounts'
 import { MerchantRule, RuleKind, learnRule, applyRules } from './lib/merchantRules'
 
-type Tab = 'fact' | 'plan' | 'report' | 'history'
+type Tab = 'fact' | 'plan' | 'history'
 type AppMode = 'checking' | 'auth' | 'app'
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'plan', label: 'План', icon: '📋' },
   { key: 'fact', label: 'Месяц', icon: '📅' },
-  { key: 'report', label: 'Отчёт', icon: '📊' },
   { key: 'history', label: 'История', icon: '📈' },
 ]
 
@@ -754,7 +752,7 @@ export default function Home() {
           ))}
         </div>
 
-        {/* Закреплённые остатки — видны при прокрутке во вкладках План / Месяц / Отчёт */}
+        {/* Закреплённые остатки — видны при прокрутке во вкладках План / Месяц */}
         {activeTab !== 'history' && (
           <BalancesBar accounts={accounts} balances={accountBalances} opening={currentOpeningBalance} closing={totalClosing} onOpenAccounts={() => setShowAccounts(true)} />
         )}
@@ -795,15 +793,6 @@ export default function Home() {
             getAutoOpening={getAutoPlannedOpening}
             onChange={handlePlansChange}
             onCategoriesChange={handleCategoriesChange}
-          />
-        )}
-        {activeTab === 'report' && (
-          <ReportView
-            monthlyPlans={monthlyPlans}
-            transactions={transactions}
-            currentYear={currentYear}
-            currentMonth={currentMonth}
-            categories={categories}
           />
         )}
         {activeTab === 'history' && (
