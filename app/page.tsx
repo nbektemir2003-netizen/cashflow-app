@@ -695,23 +695,6 @@ export default function Home() {
                 ↩
               </button>
             )}
-            {userId ? (
-              <button
-                onClick={handleSignOut}
-                title={`Выйти (${userEmail})`}
-                className="w-8 h-8 rounded-full bg-green-700/30 hover:bg-red-800/40 text-green-400 hover:text-red-400 flex items-center justify-center text-sm transition-colors"
-              >
-                ☁
-              </button>
-            ) : (
-              <button
-                onClick={() => setAppMode('auth')}
-                title="Войти для синхронизации"
-                className="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-700 hover:bg-gray-400 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white flex items-center justify-center text-sm transition-colors"
-              >
-                ↗
-              </button>
-            )}
           </div>
         </div>
 
@@ -805,6 +788,9 @@ export default function Home() {
             { icon: '🏦', label: 'Счета и остатки', onClick: () => setShowAccounts(true) },
             { icon: '⚡', label: 'Автоматизация', onClick: () => setShowAutomation(true) },
             { icon: isLight ? '🌙' : '☀️', label: isLight ? 'Тёмная тема' : 'Светлая тема', onClick: toggleTheme },
+            userId
+              ? { icon: '🚪', label: 'Выйти из аккаунта', onClick: () => { if (window.confirm(`Выйти из аккаунта ${userEmail ?? ''}?`)) handleSignOut() } }
+              : { icon: '☁', label: 'Войти для синхронизации', onClick: () => setAppMode('auth') },
           ]}
           onClose={() => setShowMenu(false)}
         />
