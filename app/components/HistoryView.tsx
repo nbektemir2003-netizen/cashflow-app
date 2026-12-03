@@ -50,7 +50,7 @@ export default function HistoryView({ monthlyPlans, transactions, categories = D
 
     const expense = monthTx
       .filter(t => expenseCategories.find(c => c.id === t.categoryId))
-      .reduce((sum, t) => sum + Math.abs(t.amount), 0)
+      .reduce((sum, t) => sum + t.amount, 0) // вычитания уменьшают расход, как на вкладке «Месяц»
 
     const amounts = monthlyPlans[monthKey(currentYear, monthIdx)]?.amounts || {}
     const plannedIncome = incomeCategories.reduce((s, c) => s + (amounts[c.id] || 0), 0)
