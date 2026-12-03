@@ -2,10 +2,9 @@
 
 import { useState } from 'react'
 import { MONTHS_RU, fmt, UNSORTED_CATEGORY_ID, UNSORTED_INCOME_CATEGORY_ID } from '../lib/data'
-import { AnnualPlan, Transaction, Category, Account, Transfer, RecurringPayment } from '../lib/types'
+import { AnnualPlan, Transaction, Category, Account, RecurringPayment } from '../lib/types'
 import AmountModal from './AmountModal'
 import EditTransactionModal from './EditTransactionModal'
-import TransferModal from './TransferModal'
 import RecurringPanel from './RecurringPanel'
 
 interface Props {
@@ -13,18 +12,13 @@ interface Props {
   month: number
   annualPlan: AnnualPlan
   transactions: Transaction[]
-  openingBalance: number
   categories: Category[]
   accounts: Account[]
   recurring: RecurringPayment[]
   onAddTransaction: (t: Transaction) => void
   onDeleteTransaction: (id: string) => void
   onEditTransaction: (t: Transaction) => void
-  onSetOpeningBalance: (amount: number) => void
-  onAddTransfer: (t: Transfer) => void
   onSaveRecurring: (r: RecurringPayment[]) => void
-  savings: { account: Account; balance: number }[]
-  onOpenAccounts: () => void
   onPrevMonth: () => void
   onNextMonth: () => void
 }
@@ -37,18 +31,16 @@ interface AddModalState {
 }
 
 export default function FactView({
-  year, month, annualPlan, transactions, openingBalance, categories,
-  accounts, recurring, savings, onOpenAccounts,
+  year, month, annualPlan, transactions, categories,
+  accounts, recurring,
   onAddTransaction, onDeleteTransaction, onEditTransaction,
-  onSetOpeningBalance, onAddTransfer, onSaveRecurring,
+  onSaveRecurring,
   onPrevMonth, onNextMonth,
 }: Props) {
   const [addModal, setAddModal] = useState<AddModalState | null>(null)
   const [editModal, setEditModal] = useState<Transaction | null>(null)
   const [txList, setTxList] = useState<string | null>(null)
-  const [editingBalance, setEditingBalance] = useState(false)
-  const [balanceInput, setBalanceInput] = useState('')
-  const [showTransfer, setShowTransfer] = useState(false)
+  const [view, setView] = useState<'expense' | 'income'>('expense')
   const [showRecurring, setShowRecurring] = useState(false)
 
   const incomeCategories = categories.filter(c => c.group === 'income')
@@ -93,6 +85,11 @@ export default function FactView({
   }, 0))
   const mandatoryOverspend = overspend(mandatoryCategories)
   const currentOverspend = overspend(currentCategories)
+  // Сколько ещё можно потратить: только категории, где лимит не исчерпан (перерасход других не вычитается)
+  const leftToSpend = round2([...mandatoryCategories, ...currentCategories].reduce((sum, c) => {
+    const planned = annualPlan[c.id] || 0
+    return planned > 0 ? sum + Math.max(planned - getActual(c.id), 0) : sum
+  }, 0))
 
   const now = new Date()
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth()
@@ -139,12 +136,6 @@ export default function FactView({
       note: r.note,
       accountId: r.accountId || undefined,
     })
-  }
-
-  const saveBalance = () => {
-    const n = parseFloat(balanceInput.replace(/\s/g, '').replace(',', '.'))
-    if (!isNaN(n)) onSetOpeningBalance(n)
-    setEditingBalance(false)
   }
 
   return (
@@ -215,67 +206,55 @@ export default function FactView({
         onChange={onEditTransaction}
       />
 
-      {/* Начальный остаток (редактируемый) + перевод. Остатки по счетам и конечный остаток
-          теперь в закреплённой полосе в шапке. */}
-      <div className="flex items-stretch gap-2 mb-4">
-        <div className="flex-1 bg-gray-200 dark:bg-gray-800 rounded-xl p-3 border border-gray-300 dark:border-gray-700/50">
-          <div className="text-gray-600 dark:text-gray-400 text-xs mb-1">Начальный остаток</div>
-          {editingBalance ? (
-            <div className="flex items-center gap-2">
-              <input type="number" value={balanceInput} onChange={e => setBalanceInput(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && saveBalance()}
-                className="flex-1 bg-gray-300 dark:bg-gray-700 text-gray-900 dark:text-white text-sm p-1.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 w-0" autoFocus />
-              <button onClick={saveBalance} className="text-green-400 text-sm font-medium hover:text-green-300">✓</button>
-            </div>
-          ) : (
-            <button onClick={() => { setBalanceInput(String(openingBalance)); setEditingBalance(true) }}
-              className="text-gray-900 dark:text-white font-bold text-sm hover:text-blue-300 transition-colors text-left w-full">
-              {fmt(openingBalance)}<span className="text-gray-400 dark:text-gray-600 text-xs ml-1">✏️</span>
-            </button>
-          )}
-          <div className="text-gray-400 dark:text-gray-600 text-xs mt-0.5">перенос с пред. месяца</div>
-        </div>
-        {accounts.length > 0 && (
-          <button onClick={() => setShowTransfer(true)}
-            className="text-xs text-blue-400 hover:text-blue-300 bg-blue-900/20 hover:bg-blue-900/40 px-3 rounded-xl transition-colors border border-blue-800/30 flex flex-col items-center justify-center gap-0.5">
-            <span className="text-base">↔</span>
-            <span>Перевод</span>
+      {/* Переключатель: на экране что-то одно — расходы или доходы */}
+      <div className="grid grid-cols-2 gap-1 bg-gray-200 dark:bg-gray-800 rounded-xl p-1 mb-3">
+        {([['expense', 'Расходы'], ['income', 'Доходы']] as const).map(([key, label]) => (
+          <button key={key} onClick={() => { setView(key); setTxList(null) }}
+            className={`py-2 rounded-lg text-sm font-semibold transition-colors ${view === key ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500'}`}>
+            {label}
           </button>
-        )}
+        ))}
       </div>
 
-      {/* Накопления (депозит): не в верхней полосе, но входят в итог */}
-      <SavingsBlock items={savings} onOpen={onOpenAccounts} />
-
-      {/* Summary */}
-      <div className="grid grid-cols-3 gap-2 mb-5">
-        <SummaryCard label="Доходы" actual={totalIncomeActual} planned={totalIncomePlanned} gap={incomeShortfall} color="green" />
-        <SummaryCard label="Обязат." actual={totalMandatoryActual} planned={totalMandatoryPlanned} gap={mandatoryOverspend} color="orange" />
-        <SummaryCard label="Текущие" actual={totalCurrentActual} planned={totalCurrentPlanned} gap={currentOverspend} color="red" />
-      </div>
-
-      {/* Total of overspent amounts only */}
-      <OverspendTotals mandatory={mandatoryOverspend} current={currentOverspend} />
-
-      {/* Category sections */}
-      <CategorySection title="💰 ДОХОДЫ" titleColor="text-green-400" lineColor="bg-green-900/40" barColor="green"
-        categories={incomeCategories} annualPlan={annualPlan} getActual={getActual} getCategoryTx={getCategoryTx}
-        type="income" txListOpen={txList} onToggleTxList={id => setTxList(txList === id ? null : id)}
-        onAdd={cat => openAddModal(cat, 'add')} onSubtract={cat => openAddModal(cat, 'subtract')}
-        onEditTx={tx => setEditModal(tx)} onDeleteTx={onDeleteTransaction}
-      />
-      <CategorySection title="🔒 ОБЯЗАТЕЛЬНЫЕ РАСХОДЫ" titleColor="text-orange-400" lineColor="bg-orange-900/40" barColor="orange"
-        categories={mandatoryCategories} annualPlan={annualPlan} getActual={getActual} getCategoryTx={getCategoryTx}
-        type="expense" txListOpen={txList} onToggleTxList={id => setTxList(txList === id ? null : id)}
-        onAdd={cat => openAddModal(cat, 'add')} onSubtract={cat => openAddModal(cat, 'subtract')}
-        onEditTx={tx => setEditModal(tx)} onDeleteTx={onDeleteTransaction}
-      />
-      <CategorySection title="🛒 ТЕКУЩИЕ РАСХОДЫ" titleColor="text-red-400" lineColor="bg-red-900/40" barColor="red"
-        categories={currentCategories} annualPlan={annualPlan} getActual={getActual} getCategoryTx={getCategoryTx}
-        type="expense" txListOpen={txList} onToggleTxList={id => setTxList(txList === id ? null : id)}
-        onAdd={cat => openAddModal(cat, 'add')} onSubtract={cat => openAddModal(cat, 'subtract')}
-        onEditTx={tx => setEditModal(tx)} onDeleteTx={onDeleteTransaction}
-      />
+      {view === 'expense' ? (
+        <>
+          <Summary
+            label="Потрачено" actual={totalExpenseActual} planned={totalExpensePlanned}
+            rows={[
+              ...(totalExpensePlanned > 0 ? [{ label: 'Осталось потратить', value: fmt(leftToSpend), tone: 'good' as const }] : []),
+              ...(mandatoryOverspend + currentOverspend > 0 ? [{ label: 'Всего перерасход', value: fmt(round2(mandatoryOverspend + currentOverspend)), tone: 'bad' as const }] : []),
+            ]}
+          />
+          <CategorySection title="🔒 ОБЯЗАТЕЛЬНЫЕ" titleColor="text-orange-400" barColor="orange"
+            total={totalMandatoryActual} totalPlanned={totalMandatoryPlanned} overspend={mandatoryOverspend}
+            categories={mandatoryCategories} annualPlan={annualPlan} getActual={getActual} getCategoryTx={getCategoryTx}
+            type="expense" txListOpen={txList} onToggleTxList={id => setTxList(txList === id ? null : id)}
+            onAdd={cat => openAddModal(cat, 'add')} onSubtract={cat => openAddModal(cat, 'subtract')}
+            onEditTx={tx => setEditModal(tx)} onDeleteTx={onDeleteTransaction}
+          />
+          <CategorySection title="🛒 ТЕКУЩИЕ" titleColor="text-red-400" barColor="red"
+            total={totalCurrentActual} totalPlanned={totalCurrentPlanned} overspend={currentOverspend}
+            categories={currentCategories} annualPlan={annualPlan} getActual={getActual} getCategoryTx={getCategoryTx}
+            type="expense" txListOpen={txList} onToggleTxList={id => setTxList(txList === id ? null : id)}
+            onAdd={cat => openAddModal(cat, 'add')} onSubtract={cat => openAddModal(cat, 'subtract')}
+            onEditTx={tx => setEditModal(tx)} onDeleteTx={onDeleteTransaction}
+          />
+        </>
+      ) : (
+        <>
+          <Summary
+            label="Получено" actual={totalIncomeActual} planned={totalIncomePlanned}
+            rows={incomeShortfall > 0 ? [{ label: 'Не хватает', value: fmt(incomeShortfall), tone: 'bad' as const }] : []}
+          />
+          <CategorySection title="💰 ДОХОДЫ" titleColor="text-green-400" barColor="green"
+            total={totalIncomeActual} totalPlanned={totalIncomePlanned} overspend={0}
+            categories={incomeCategories} annualPlan={annualPlan} getActual={getActual} getCategoryTx={getCategoryTx}
+            type="income" txListOpen={txList} onToggleTxList={id => setTxList(txList === id ? null : id)}
+            onAdd={cat => openAddModal(cat, 'add')} onSubtract={cat => openAddModal(cat, 'subtract')}
+            onEditTx={tx => setEditModal(tx)} onDeleteTx={onDeleteTransaction}
+          />
+        </>
+      )}
 
       {/* Recurring manage link (if no pending) */}
       {recurring.length === 0 && (
@@ -308,14 +287,6 @@ export default function FactView({
         />
       )}
 
-      {showTransfer && (
-        <TransferModal
-          accounts={accounts}
-          onSave={t => { onAddTransfer({ ...t, timestamp: buildTimestampForSelectedMonth() }); setShowTransfer(false) }}
-          onClose={() => setShowTransfer(false)}
-        />
-      )}
-
       {showRecurring && (
         <RecurringPanel
           recurring={recurring}
@@ -326,56 +297,6 @@ export default function FactView({
         />
       )}
     </div>
-  )
-}
-
-// Общая сумма только перерасходов (категории, где факт выше плана), без взаимозачёта с экономией.
-// Если перерасхода нет — блок не показывается.
-function OverspendTotals({ mandatory, current }: { mandatory: number; current: number }) {
-  const total = Math.round((mandatory + current) * 100) / 100
-  if (total <= 0) return null
-  const num = (v: number) => (v > 0 ? v.toLocaleString('ru-RU') + ' ₸' : '—')
-  return (
-    <div className="bg-red-900/10 rounded-xl p-3 mb-5 border border-red-800/30">
-      <div className="text-gray-600 dark:text-gray-400 text-xs font-bold mb-2">Перерасход за месяц</div>
-      <div className="flex justify-between text-xs py-0.5">
-        <span className="text-gray-700 dark:text-gray-300">Обязательные</span>
-        <span className={mandatory > 0 ? 'text-red-400' : 'text-gray-500'}>{num(mandatory)}</span>
-      </div>
-      <div className="flex justify-between text-xs py-0.5">
-        <span className="text-gray-700 dark:text-gray-300">Текущие</span>
-        <span className={current > 0 ? 'text-red-400' : 'text-gray-500'}>{num(current)}</span>
-      </div>
-      <div className="flex justify-between text-sm font-bold border-t border-red-800/30 mt-1.5 pt-1.5">
-        <span className="text-gray-900 dark:text-white">Всего перерасход</span>
-        <span className="text-red-400 whitespace-nowrap">{num(total)}</span>
-      </div>
-    </div>
-  )
-}
-
-function SavingsBlock({ items, onOpen }: { items: { account: Account; balance: number }[]; onOpen: () => void }) {
-  if (items.length === 0) return null
-  const total = items.reduce((s, i) => s + i.balance, 0)
-  return (
-    <button onClick={onOpen} className="w-full text-left mb-4 bg-gray-200 dark:bg-gray-800 rounded-xl p-3 border border-gray-300 dark:border-gray-700/50 hover:border-gray-500 transition-colors">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-gray-600 dark:text-gray-400 text-xs font-bold">🐖 НАКОПЛЕНИЯ</span>
-        <span className="text-gray-500 text-xs">входят в итог ›</span>
-      </div>
-      {items.map(({ account, balance }) => (
-        <div key={account.id} className="flex items-center justify-between py-0.5">
-          <span className="text-gray-700 dark:text-gray-300 text-sm">{account.icon} {account.name}</span>
-          <span className={`text-sm font-bold ${balance >= 0 ? 'text-gray-900 dark:text-white' : 'text-red-400'}`}>{fmt(balance)}</span>
-        </div>
-      ))}
-      {items.length > 1 && (
-        <div className="flex items-center justify-between border-t border-gray-300 dark:border-gray-700 mt-1 pt-1">
-          <span className="text-gray-500 text-xs">Всего</span>
-          <span className="text-gray-900 dark:text-white text-sm font-bold">{fmt(total)}</span>
-        </div>
-      )}
-    </button>
   )
 }
 
@@ -431,28 +352,35 @@ function UnsortedInbox({ kind, transactions, categories, onChange }: {
   )
 }
 
-function SummaryCard({ label, actual, planned, gap, color }: { label: string; actual: number; planned: number; gap: number; color: 'green' | 'orange' | 'red' }) {
-  const colors = { green: 'text-green-400', orange: 'text-orange-400', red: 'text-red-400' }
-  const isOver = color !== 'green' && planned > 0 && actual > planned
+// Сводка по выбранной половине: сколько из плана, остаток и перерасход/недобор
+function Summary({ label, actual, planned, rows }: {
+  label: string; actual: number; planned: number
+  rows: { label: string; value: string; tone: 'good' | 'bad' }[]
+}) {
   return (
-    <div className="bg-gray-200 dark:bg-gray-800 rounded-xl p-2.5 text-center border border-gray-300 dark:border-gray-700/50">
-      <div className="text-gray-600 dark:text-gray-400 text-xs mb-1">{label}</div>
-      <div className={`font-bold text-xs ${isOver ? 'text-red-400' : colors[color]}`}>{fmt(actual)}</div>
-      {gap > 0 && (
-        <div className="mt-1 text-red-400 leading-tight">
-          <div className="text-[10px] opacity-80">{color === 'green' ? 'не хватает' : 'перерасход'}</div>
-          <div className="text-xs font-medium whitespace-nowrap">{fmt(gap)}</div>
+    <div className="bg-gray-200 dark:bg-gray-800 rounded-xl p-3 mb-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-gray-600 dark:text-gray-400 text-xs">{label}</span>
+        <span className="text-gray-900 dark:text-white font-bold text-base whitespace-nowrap">{fmt(actual)}</span>
+      </div>
+      {planned > 0 && <div className="text-gray-500 text-xs text-right">из {fmt(planned)}</div>}
+      {rows.map(r => (
+        <div key={r.label} className="flex items-baseline justify-between gap-2 border-t border-gray-300 dark:border-gray-700 mt-1.5 pt-1.5">
+          <span className="text-gray-700 dark:text-gray-300 text-sm">{r.label}</span>
+          <span className={`text-sm font-bold whitespace-nowrap ${r.tone === 'good' ? 'text-green-400' : 'text-red-400'}`}>{r.value}</span>
         </div>
-      )}
+      ))}
     </div>
   )
 }
 
+// Компактный список категорий. Нажатие на строку открывает «Добавить / Вычесть» и операции.
 function CategorySection({
-  title, titleColor, lineColor, barColor, categories, annualPlan, getActual, getCategoryTx,
+  title, titleColor, barColor, total, totalPlanned, overspend, categories, annualPlan, getActual, getCategoryTx,
   type, txListOpen, onToggleTxList, onAdd, onSubtract, onEditTx, onDeleteTx,
 }: {
-  title: string; titleColor: string; lineColor: string; barColor: 'green' | 'orange' | 'red'
+  title: string; titleColor: string; barColor: 'green' | 'orange' | 'red'
+  total: number; totalPlanned: number; overspend: number
   categories: Category[]; annualPlan: AnnualPlan
   getActual: (id: string) => number; getCategoryTx: (id: string) => Transaction[]
   type: 'income' | 'expense'; txListOpen: string | null
@@ -460,73 +388,66 @@ function CategorySection({
   onAdd: (cat: Category) => void; onSubtract: (cat: Category) => void
   onEditTx: (tx: Transaction) => void; onDeleteTx: (id: string) => void
 }) {
+  const planned = categories.filter(cat => (annualPlan[cat.id] || 0) > 0 || getActual(cat.id) !== 0)
+  // Если в разделе вообще нет запланированных/фактических категорий (например, план ещё не задан),
+  // показываем все — иначе будет некуда добавить самую первую операцию.
+  const visible = planned.length > 0 ? planned : categories
+  const bar = barColor === 'green' ? 'bg-green-500' : barColor === 'orange' ? 'bg-orange-500' : 'bg-red-500'
   return (
-    <div className="mb-5">
-      <div className="flex items-center gap-2 mb-3">
+    <div className="mb-4">
+      <div className="flex items-baseline justify-between gap-2 mb-1.5 px-1">
         <span className={`${titleColor} text-xs font-bold`}>{title}</span>
-        <div className={`flex-1 h-px ${lineColor}`} />
+        <span className="text-gray-500 text-xs whitespace-nowrap">{fmt(total)}{totalPlanned > 0 ? ` из ${fmt(totalPlanned)}` : ''}</span>
       </div>
-      <div className="space-y-2">
-        {(() => {
-          const planned = categories.filter(cat => (annualPlan[cat.id] || 0) > 0 || getActual(cat.id) !== 0)
-          // Если в разделе вообще нет запланированных/фактических категорий (например, план ещё не задан),
-          // показываем все — иначе будет некуда добавить самую первую операцию.
-          return planned.length > 0 ? planned : categories
-        })().map(cat => {
-          const planned = annualPlan[cat.id] || 0
+      {overspend > 0 && <div className="text-red-400 text-xs text-right px-1 mb-1.5">перерасход {fmt(overspend)}</div>}
+      <div className="bg-gray-200 dark:bg-gray-800 rounded-xl overflow-hidden divide-y divide-gray-300 dark:divide-gray-700/60">
+        {visible.map(cat => {
+          const plan = annualPlan[cat.id] || 0
           const actual = getActual(cat.id)
           const txs = getCategoryTx(cat.id)
-          const pct = planned > 0 ? Math.min((actual / planned) * 100, 100) : actual > 0 ? 100 : 0
-          const isOver = type === 'expense' && planned > 0 && Math.round(actual) > Math.round(planned)
+          const pct = plan > 0 ? Math.max(0, Math.min((actual / plan) * 100, 100)) : actual > 0 ? 100 : 0
+          const isOver = type === 'expense' && plan > 0 && Math.round(actual) > Math.round(plan)
           const isOpen = txListOpen === cat.id
           // Остаток по плану: у расходов — сколько ещё можно потратить, у доходов — сколько получено сверх плана
           // (с минусом — перерасход или недополучено)
-          const left = Math.round((type === 'income' ? actual - planned : planned - actual) * 100) / 100
+          const left = Math.round((type === 'income' ? actual - plan : plan - actual) * 100) / 100
           return (
-            <div key={cat.id} className={`bg-gray-200 dark:bg-gray-800 rounded-xl overflow-hidden ${isOver ? 'ring-1 ring-red-500/30' : ''}`}>
-              <div className="p-3">
+            <div key={cat.id}>
+              <button onClick={() => onToggleTxList(cat.id)} aria-expanded={isOpen} className="w-full text-left px-3 py-2">
                 <div className="flex items-center gap-3">
-                  <span className="text-xl flex-shrink-0">{cat.icon}</span>
-                  <div className="flex-1 min-w-0 cursor-pointer" onClick={() => txs.length > 0 && onToggleTxList(cat.id)}>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-gray-900 dark:text-white text-sm font-medium truncate">{cat.name}</span>
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
-                        {txs.length > 0 && (
-                          <span className={`text-xs px-1.5 py-0.5 rounded transition-colors ${isOpen ? barColor === 'green' ? 'bg-green-800/50 text-green-300' : barColor === 'orange' ? 'bg-orange-800/50 text-orange-300' : 'bg-red-800/50 text-red-300' : 'bg-gray-300 dark:bg-gray-700 text-gray-500'}`}>
-                            {txs.length} {isOpen ? '▲' : '▼'}
-                          </span>
-                        )}
-                      </div>
+                  <span className="text-lg flex-shrink-0">{cat.icon}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-gray-900 dark:text-white text-sm font-medium truncate">{cat.name}</div>
+                    <div className="text-xs text-gray-500 whitespace-nowrap">
+                      факт: <span className={type === 'income' ? 'text-green-400' : isOver ? 'text-red-400' : 'text-gray-700 dark:text-gray-300'}>{fmt(actual)}</span>
+                      {txs.length > 0 && <span className="ml-1.5">· {txs.length} {isOpen ? '▲' : '▼'}</span>}
                     </div>
-                    <div className="flex justify-between items-end gap-2 text-xs text-gray-500 mt-0.5">
-                      <span>факт: <span className={type === 'income' ? 'text-green-400' : isOver ? 'text-red-400' : 'text-gray-700 dark:text-gray-300'}>{fmt(actual)}</span></span>
-                      <span className="text-right">
-                        {planned > 0 && (
-                          <span className={`block text-sm font-semibold whitespace-nowrap ${left >= 0 ? 'text-green-400' : 'text-red-400'}`}>{left >= 0 ? '+' : ''}{fmt(left)}</span>
-                        )}
-                        <span className="block whitespace-nowrap">{planned > 0 ? `план: ${fmt(planned)}` : 'план не задан'}</span>
-                      </span>
-                    </div>
-                    {(planned > 0 || actual !== 0) && (
-                      <div className="mt-2 w-full bg-gray-300 dark:bg-gray-700 rounded-full h-1">
-                        <div className={`h-1 rounded-full transition-all duration-300 ${isOver ? 'bg-red-500' : barColor === 'green' ? 'bg-green-500' : barColor === 'orange' ? 'bg-orange-500' : 'bg-red-500'}`} style={{ width: `${pct}%` }} />
-                      </div>
-                    )}
                   </div>
-                  <div className="flex gap-1.5 flex-shrink-0">
-                    <button onClick={() => onSubtract(cat)} className="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-700 hover:bg-red-800/70 text-gray-700 dark:text-gray-300 hover:text-white flex items-center justify-center text-lg font-bold transition-colors">−</button>
-                    <button onClick={() => onAdd(cat)} className="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-700 hover:bg-green-800/70 text-gray-700 dark:text-gray-300 hover:text-white flex items-center justify-center text-lg font-bold transition-colors">+</button>
+                  <div className="text-right flex-shrink-0">
+                    {plan > 0 && (
+                      <div className={`text-sm font-semibold whitespace-nowrap ${left >= 0 ? 'text-green-400' : 'text-red-400'}`}>{left >= 0 ? '+' : ''}{fmt(left)}</div>
+                    )}
+                    <div className="text-xs text-gray-500 whitespace-nowrap">{plan > 0 ? `план: ${fmt(plan)}` : 'план не задан'}</div>
                   </div>
                 </div>
-              </div>
+                {(plan > 0 || actual !== 0) && (
+                  <div className="mt-1.5 w-full bg-gray-300 dark:bg-gray-700 rounded-full h-1">
+                    <div className={`h-1 rounded-full transition-all duration-300 ${isOver ? 'bg-red-500' : bar}`} style={{ width: `${pct}%` }} />
+                  </div>
+                )}
+              </button>
 
-              {isOpen && txs.length > 0 && (
-                <div className="border-t border-gray-300 dark:border-gray-700/60">
-                  {txs.map((tx, i) => {
+              {isOpen && (
+                <div className="bg-gray-100 dark:bg-gray-900/60">
+                  <div className="grid grid-cols-2 gap-2 p-3">
+                    <button onClick={() => onSubtract(cat)} className="py-2.5 rounded-xl bg-gray-300 dark:bg-gray-700 text-gray-800 dark:text-gray-200 text-sm font-medium">− Вычесть</button>
+                    <button onClick={() => onAdd(cat)} className="py-2.5 rounded-xl bg-green-600 hover:bg-green-500 text-white text-sm font-bold">＋ Добавить</button>
+                  </div>
+                  {txs.map(tx => {
                     const d = new Date(tx.timestamp)
                     const timeStr = d.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
                     return (
-                      <div key={tx.id} className={`flex items-center gap-3 px-3 py-2.5 ${i < txs.length - 1 ? 'border-b border-gray-300 dark:border-gray-700/40' : ''}`}>
+                      <div key={tx.id} className="flex items-center gap-3 px-3 py-2.5 border-t border-gray-300 dark:border-gray-700/40">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
                             <span className={`text-sm font-semibold ${type === 'income' ? 'text-green-400' : 'text-red-400'}`}>
@@ -537,9 +458,9 @@ function CategorySection({
                           <div className="text-gray-400 dark:text-gray-600 text-xs">{timeStr}</div>
                         </div>
                         <button onClick={() => onEditTx(tx)}
-                          className="w-7 h-7 rounded-lg bg-gray-300 dark:bg-gray-700 hover:bg-blue-800/50 text-gray-500 hover:text-blue-300 flex items-center justify-center text-sm transition-colors">✏</button>
+                          className="w-8 h-8 rounded-lg bg-gray-300 dark:bg-gray-700 hover:bg-blue-800/50 text-gray-500 hover:text-blue-300 flex items-center justify-center text-sm transition-colors">✏</button>
                         <button onClick={() => onDeleteTx(tx.id)}
-                          className="w-7 h-7 rounded-lg bg-gray-300 dark:bg-gray-700 hover:bg-red-900/50 text-gray-400 dark:text-gray-600 hover:text-red-400 flex items-center justify-center text-sm transition-colors">×</button>
+                          className="w-8 h-8 rounded-lg bg-gray-300 dark:bg-gray-700 hover:bg-red-900/50 text-gray-400 dark:text-gray-600 hover:text-red-400 flex items-center justify-center text-sm transition-colors">×</button>
                       </div>
                     )
                   })}

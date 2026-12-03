@@ -19,6 +19,9 @@ interface Props {
   balances: Record<string, number>
   flows: Record<string, { income: number; expense: number }>
   monthLabel: string
+  opening: number // начальный остаток выбранного месяца
+  onSetOpening: (amount: number) => void
+  onTransfer: () => void
   onAdd: (data: AccountFormData) => void
   onUpdate: (id: string, data: AccountFormData) => void
   onDelete: (id: string) => string | null // возвращает текст причины, если удалить нельзя
@@ -28,10 +31,18 @@ interface Props {
 const ICONS = ['💳', '💵', '🏦', '🐖', '💰', '💎', '📱', '🏠', '🚗', '🛒']
 const BANKS = ['kaspi', 'freedom', 'halyk', 'jusan', 'bcc']
 
-export default function AccountsModal({ accounts, balances, flows, monthLabel, onAdd, onUpdate, onDelete, onClose }: Props) {
+export default function AccountsModal({ accounts, balances, flows, monthLabel, opening, onSetOpening, onTransfer, onAdd, onUpdate, onDelete, onClose }: Props) {
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [error, setError] = useState('')
   const defaultId = accounts[0]?.id
+
+  // начальный остаток месяца
+  const [openingInput, setOpeningInput] = useState<string | null>(null) // null — не редактируется
+  const saveOpening = () => {
+    const n = parseFloat((openingInput ?? '').replace(/\s/g, '').replace(',', '.'))
+    if (!isNaN(n)) onSetOpening(n)
+    setOpeningInput(null)
+  }
 
   // форма
   const [name, setName] = useState('')
@@ -98,7 +109,7 @@ export default function AccountsModal({ accounts, balances, flows, monthLabel, o
       </div>
       <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
         <input type="checkbox" checked={savings} onChange={e => setSavings(e.target.checked)} className="mt-1" />
-        <span>Накопления: не показывать вверху, а в блоке «Накопления» во вкладке «Месяц» (в итог входит)</span>
+        <span>Накопления: не показывать вверху, только здесь (в общий итог входит)</span>
       </label>
       <div>
         <div className="text-gray-600 dark:text-gray-400 text-xs mb-1.5">{editing === 'new' ? 'Остаток сейчас' : `Остаток (${monthLabel})`}, ₸</div>
@@ -132,13 +143,38 @@ export default function AccountsModal({ accounts, balances, flows, monthLabel, o
       <div className="bg-gray-100 dark:bg-gray-900 rounded-t-2xl w-full max-w-md border-t border-gray-300 dark:border-gray-700 max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <div>
-            <div className="text-gray-900 dark:text-white font-bold text-base">Счета и карты</div>
+            <div className="text-gray-900 dark:text-white font-bold text-base">Счета и остатки</div>
             <div className="text-gray-500 text-xs mt-0.5">{monthLabel} · нажмите на карту, чтобы изменить</div>
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-gray-900 dark:hover:text-white w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-300 dark:hover:bg-gray-700">✕</button>
         </div>
 
         <div className="px-5 pb-6 space-y-3">
+          {/* Начальный остаток месяца и перевод между счетами */}
+          <div className="flex items-stretch gap-2">
+            <div className="flex-1 min-w-0 bg-gray-200 dark:bg-gray-800 rounded-xl p-3 border border-gray-300 dark:border-gray-700/50">
+              <div className="text-gray-600 dark:text-gray-400 text-xs mb-1">Начальный остаток</div>
+              {openingInput !== null ? (
+                <div className="flex items-center gap-2">
+                  <input type="number" value={openingInput} onChange={e => setOpeningInput(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && saveOpening()}
+                    className="flex-1 bg-gray-300 dark:bg-gray-700 text-gray-900 dark:text-white text-sm p-1.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 w-0" autoFocus />
+                  <button onClick={saveOpening} className="text-green-400 text-sm font-medium px-2">✓</button>
+                </div>
+              ) : (
+                <button onClick={() => setOpeningInput(String(opening))} className="text-gray-900 dark:text-white font-bold text-sm text-left w-full">
+                  {fmt(opening)}<span className="text-gray-400 dark:text-gray-600 text-xs ml-1">✏️</span>
+                </button>
+              )}
+              <div className="text-gray-400 dark:text-gray-600 text-xs mt-0.5">перенос с пред. месяца</div>
+            </div>
+            <button onClick={onTransfer}
+              className="text-xs text-blue-400 hover:text-blue-300 bg-blue-900/20 hover:bg-blue-900/40 px-3 rounded-xl border border-blue-800/30 flex flex-col items-center justify-center gap-0.5">
+              <span className="text-base">↔</span>
+              <span>Перевод</span>
+            </button>
+          </div>
+
           {error && editing === null && <div className="text-red-400 text-xs leading-relaxed">{error}</div>}
 
           {accounts.map(a => {

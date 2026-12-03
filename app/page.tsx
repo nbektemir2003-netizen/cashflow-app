@@ -34,20 +34,22 @@ import HistoryView from './components/HistoryView'
 import NotificationToast from './components/NotificationToast'
 import AuthModal from './components/AuthModal'
 import OnboardingModal from './components/OnboardingModal'
+import SideMenu from './components/SideMenu'
+import TransferModal from './components/TransferModal'
 import BalancesBar from './components/BalancesBar'
 import InstallHint from './components/InstallHint'
 import AutomationModal from './components/AutomationModal'
 import AccountsModal, { AccountFormData } from './components/AccountsModal'
 import { computeAccountBalance, computeAccountFlows } from './lib/balances'
-import { isSavings, newAccountId } from './lib/accounts'
+import { newAccountId } from './lib/accounts'
 import { MerchantRule, RuleKind, learnRule, applyRules } from './lib/merchantRules'
 
 type Tab = 'fact' | 'plan' | 'history'
 type AppMode = 'checking' | 'auth' | 'app'
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
-  { key: 'plan', label: 'План', icon: '📋' },
   { key: 'fact', label: 'Месяц', icon: '📅' },
+  { key: 'plan', label: 'План', icon: '📋' },
   { key: 'history', label: 'История', icon: '📈' },
 ]
 
@@ -88,6 +90,8 @@ export default function Home() {
   const [currentYear, setCurrentYear] = useState(now.getFullYear())
   const [currentMonth, setCurrentMonth] = useState(now.getMonth())
   const [activeTab, setActiveTab] = useState<Tab>('fact')
+  const [showMenu, setShowMenu] = useState(false)
+  const [showTransfer, setShowTransfer] = useState(false)
 
   const [monthlyPlans, setMonthlyPlans] = useState<MonthlyPlans>({})
   const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -611,7 +615,6 @@ export default function Home() {
   const accountFlows = Object.fromEntries(
     accounts.map(a => [a.id, computeAccountFlows({ accountId: a.id, accounts, categories, transactions, year: currentYear, month: currentMonth })]),
   )
-  const savingsItems = accounts.filter(isSavings).map(a => ({ account: a, balance: accountBalances[a.id] ?? 0 }))
 
   const commitAccounts = (next: Account[]) => {
     setAccounts(next)
@@ -671,25 +674,18 @@ export default function Home() {
       <header className="bg-gray-100 dark:bg-gray-900/95 border-b border-gray-200 dark:border-gray-800 backdrop-blur-sm sticky top-0 z-20">
         <div className="max-w-lg mx-auto px-4 py-2.5 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-xl">💸</span>
-            <span className="text-gray-900 dark:text-white font-bold text-lg tracking-tight">Финик</span>
+            <button
+              onClick={() => setShowMenu(true)}
+              aria-label="Открыть меню"
+              className="w-9 h-9 -ml-1 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-700 flex items-center justify-center text-xl"
+            >☰</button>
+            <div className="leading-tight">
+              <div className="text-gray-900 dark:text-white font-bold text-lg tracking-tight">Финик</div>
+              <div className="text-gray-500 text-xs">{TABS.find(t => t.key === activeTab)?.label}</div>
+            </div>
             {syncing && <span className="text-xs text-blue-400 animate-pulse">↑ синхр.</span>}
           </div>
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => setShowAutomation(true)}
-              title="Автоматизация расходов из Wallet"
-              className="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-700 hover:bg-gray-400 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white flex items-center justify-center text-sm transition-colors"
-            >
-              ⚡
-            </button>
-            <button
-              onClick={toggleTheme}
-              title={isLight ? 'Тёмная тема' : 'Светлая тема'}
-              className="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-700 hover:bg-gray-400 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white flex items-center justify-center text-sm transition-colors"
-            >
-              {isLight ? '🌙' : '☀️'}
-            </button>
             {lastAction && (
               <button
                 onClick={handleUndo}
@@ -734,24 +730,6 @@ export default function Home() {
           </div>
         )}
 
-        {/* Tabs */}
-        <div className="max-w-lg mx-auto flex border-t border-gray-200 dark:border-gray-800">
-          {TABS.map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`flex-1 py-2.5 text-xs font-medium transition-all flex flex-col items-center gap-0.5 ${
-                activeTab === tab.key
-                  ? 'text-green-400 border-b-2 border-green-400'
-                  : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 border-b-2 border-transparent'
-              }`}
-            >
-              <span className="text-base">{tab.icon}</span>
-              <span>{tab.label}</span>
-            </button>
-          ))}
-        </div>
-
         {/* Закреплённые остатки — видны при прокрутке во вкладках План / Месяц */}
         {activeTab !== 'history' && (
           <BalancesBar accounts={accounts} balances={accountBalances} opening={currentOpeningBalance} closing={totalClosing} onOpenAccounts={() => setShowAccounts(true)} />
@@ -767,17 +745,12 @@ export default function Home() {
             month={currentMonth}
             annualPlan={currentPlan}
             transactions={transactions}
-            openingBalance={currentOpeningBalance}
             categories={categories}
             accounts={accounts}
             recurring={recurring}
-            savings={savingsItems}
-            onOpenAccounts={() => setShowAccounts(true)}
             onAddTransaction={handleAddTransaction}
             onDeleteTransaction={handleDeleteTransaction}
             onEditTransaction={handleEditTransaction}
-            onSetOpeningBalance={handleSetOpeningBalance}
-            onAddTransfer={handleAddTransfer}
             onSaveRecurring={handleSaveRecurring}
             onPrevMonth={prevMonth}
             onNextMonth={nextMonth}
@@ -806,10 +779,40 @@ export default function Home() {
           balances={accountBalances}
           flows={accountFlows}
           monthLabel={`${MONTHS_RU[currentMonth]} ${currentYear}`}
+          opening={currentOpeningBalance}
+          onSetOpening={handleSetOpeningBalance}
+          onTransfer={() => setShowTransfer(true)}
           onAdd={handleAddAccount}
           onUpdate={handleUpdateAccount}
           onDelete={handleDeleteAccount}
           onClose={() => setShowAccounts(false)}
+        />
+      )}
+
+      {showTransfer && (
+        <TransferModal
+          accounts={accounts}
+          onSave={t => {
+            // Перевод попадает в выбранный месяц (день и время — текущие)
+            const n = new Date()
+            const day = Math.min(n.getDate(), new Date(currentYear, currentMonth + 1, 0).getDate())
+            handleAddTransfer({ ...t, timestamp: new Date(currentYear, currentMonth, day, n.getHours(), n.getMinutes(), n.getSeconds(), n.getMilliseconds()).getTime() })
+            setShowTransfer(false)
+          }}
+          onClose={() => setShowTransfer(false)}
+        />
+      )}
+
+      {showMenu && (
+        <SideMenu
+          sections={TABS.map(t => ({ icon: t.icon, label: t.label, active: activeTab === t.key, onClick: () => setActiveTab(t.key) }))}
+          actions={[
+            { icon: '🏦', label: 'Счета и остатки', onClick: () => setShowAccounts(true) },
+            { icon: '↔', label: 'Перевод между счетами', onClick: () => setShowTransfer(true) },
+            { icon: '⚡', label: 'Автоматизация', onClick: () => setShowAutomation(true) },
+            { icon: isLight ? '🌙' : '☀️', label: isLight ? 'Тёмная тема' : 'Светлая тема', onClick: toggleTheme },
+          ]}
+          onClose={() => setShowMenu(false)}
         />
       )}
 

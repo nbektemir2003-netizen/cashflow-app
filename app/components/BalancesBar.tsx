@@ -11,7 +11,7 @@ interface Props {
 }
 
 // Компактная полоса остатков, закреплённая в шапке: карты и наличные, начальный и конечный остаток.
-// Накопления (депозит) здесь не показываются — они в блоке «Накопления» вкладки «Месяц», но входят в итог.
+// Накопления (депозит) здесь не показываются — они на экране «Счета и остатки», но входят в итог.
 export default function BalancesBar({ accounts, balances, opening, closing, onOpenAccounts }: Props) {
   const cards = accounts.filter(a => !isSavings(a))
   const hasSavings = accounts.some(isSavings)
@@ -44,12 +44,12 @@ export default function BalancesBar({ accounts, balances, opening, closing, onOp
             >＋ <span className="text-xs">карта или счёт</span></button>
           )}
         </div>
-        <div className="flex justify-between gap-2 text-xs mt-2 text-gray-600 dark:text-gray-400">
+        <button onClick={onOpenAccounts} className="w-full flex justify-between gap-2 text-xs mt-2 text-gray-600 dark:text-gray-400">
           <span className="whitespace-nowrap">Начальный <b className="text-gray-900 dark:text-white">{fmt(opening)}</b></span>
           <span className="whitespace-nowrap" title={hasSavings ? 'Итог по всем счетам, включая накопления' : undefined}>
             Конечный <b className={closing >= 0 ? 'text-green-400' : 'text-red-400'}>{fmt(closing)}</b>{hasSavings && <span className="text-gray-500"> *</span>}
           </span>
-        </div>
+        </button>
       </div>
     </div>
   )
