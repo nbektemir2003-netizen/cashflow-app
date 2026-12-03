@@ -22,6 +22,7 @@ interface Props {
   flows: Record<string, { income: number; expense: number }>
   monthLabel: string
   mismatches: Record<string, BankMismatch>
+  onHideMismatch: (accountId: string) => void
   opening: number // начальный остаток выбранного месяца
   onSetOpening: (amount: number) => void
   onTransfer: () => void
@@ -34,7 +35,7 @@ interface Props {
 const ICONS = ['💳', '💵', '🏦', '🐖', '💰', '💎', '📱', '🏠', '🚗', '🛒']
 const BANKS = ['kaspi', 'freedom', 'halyk', 'jusan', 'bcc']
 
-export default function AccountsModal({ accounts, balances, flows, monthLabel, mismatches, opening, onSetOpening, onTransfer, onAdd, onUpdate, onDelete, onClose }: Props) {
+export default function AccountsModal({ accounts, balances, flows, monthLabel, mismatches, onHideMismatch, opening, onSetOpening, onTransfer, onAdd, onUpdate, onDelete, onClose }: Props) {
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [error, setError] = useState('')
   const defaultId = accounts[0]?.id
@@ -211,6 +212,7 @@ export default function AccountsModal({ accounts, balances, flows, monthLabel, m
                   <div className="mt-2 rounded-xl border border-yellow-800/30 bg-yellow-900/20 p-3 text-xs leading-relaxed text-gray-700 dark:text-gray-300">
                     <Glyph name="alert" className="w-4 h-4 inline-block align-[-3px] mr-1" /><b>Не сходится с банком на {fmt(Math.abs(mismatches[a.id].diff))}.</b> По уведомлению от {new Date(mismatches[a.id].at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} в банке {fmt(mismatches[a.id].bank)}, в Финике было {fmt(mismatches[a.id].app)}.
                     {mismatches[a.id].diff < 0 ? ' Возможно, не записался расход.' : ' Возможно, не записалось поступление.'} Остаток сам не меняется.
+                    <button onClick={() => onHideMismatch(a.id)} className="mt-2 w-full py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-semibold">✕ Убрать предупреждение</button>
                   </div>
                 )}
                 {editing === a.id && (

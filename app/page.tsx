@@ -102,6 +102,11 @@ export default function Home() {
   const [showTransfer, setShowTransfer] = useState(false)
   const [showQuickAdd, setShowQuickAdd] = useState(false)
   const [bankRows, setBankRows] = useState<WalletLogRow[]>([]) // уведомления банков — для сверки остатков
+  // Предупреждения сверки, убранные крестиком: счёт → время уведомления. Новое уведомление покажется снова.
+  const [hiddenMismatches, setHiddenMismatches] = useState<Record<string, number>>({})
+  useEffect(() => {
+    try { setHiddenMismatches(JSON.parse(localStorage.getItem('cashflow_hidden_mismatches') || '{}')) } catch {}
+  }, [])
 
   const [monthlyPlans, setMonthlyPlans] = useState<MonthlyPlans>({})
   const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -631,9 +636,17 @@ export default function Home() {
 
   // Сверка с банком — только для текущего месяца
   const today = new Date()
-  const bankMismatches = userId && currentYear === today.getFullYear() && currentMonth === today.getMonth()
+  const foundMismatches = userId && currentYear === today.getFullYear() && currentMonth === today.getMonth()
     ? findBankMismatches({ rows: bankRows, accounts, categories, transactions, transfers, balances: accountBalances })
     : {}
+  const bankMismatches = Object.fromEntries(Object.entries(foundMismatches).filter(([id, m]) => m.at > (hiddenMismatches[id] || 0)))
+  const hideMismatch = (accountId: string) => {
+    const found = foundMismatches[accountId]
+    if (!found) return
+    const next = { ...hiddenMismatches, [accountId]: found.at }
+    setHiddenMismatches(next)
+    try { localStorage.setItem('cashflow_hidden_mismatches', JSON.stringify(next)) } catch {}
+  }
 
   // Время операции в выбранном месяце (день и время — текущие)
   const timestampInSelectedMonth = () => {
@@ -736,7 +749,7 @@ export default function Home() {
 
         {/* Закреплённые остатки — видны при прокрутке во вкладках План / Месяц */}
         {activeTab !== 'history' && (
-          <BalancesBar accounts={accounts} balances={accountBalances} opening={currentOpeningBalance} closing={totalClosing} mismatches={bankMismatches} onOpenAccounts={() => setShowAccounts(true)} />
+          <BalancesBar accounts={accounts} balances={accountBalances} opening={currentOpeningBalance} closing={totalClosing} mismatches={bankMismatches} onHideMismatch={hideMismatch} onOpenAccounts={() => setShowAccounts(true)} />
         )}
       </header>
 
@@ -785,6 +798,7 @@ export default function Home() {
           flows={accountFlows}
           monthLabel={`${MONTHS_RU[currentMonth]} ${currentYear}`}
           mismatches={bankMismatches}
+          onHideMismatch={hideMismatch}
           opening={currentOpeningBalance}
           onSetOpening={handleSetOpeningBalance}
           onTransfer={() => setShowTransfer(true)}

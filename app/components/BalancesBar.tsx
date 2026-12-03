@@ -9,12 +9,13 @@ interface Props {
   opening: number
   closing: number
   mismatches?: Record<string, { bank: number }> // карты, где остаток не сходится с банком
+  onHideMismatch?: (accountId: string) => void
   onOpenAccounts?: () => void
 }
 
 // Компактная полоса остатков, закреплённая в шапке: карты и наличные, начальный и конечный остаток.
 // Накопления (депозит) здесь не показываются — они на экране «Счета и остатки», но входят в итог.
-export default function BalancesBar({ accounts, balances, opening, closing, mismatches, onOpenAccounts }: Props) {
+export default function BalancesBar({ accounts, balances, opening, closing, mismatches, onHideMismatch, onOpenAccounts }: Props) {
   const cards = accounts.filter(a => !isSavings(a))
   const hasSavings = accounts.some(isSavings)
   return (
@@ -25,21 +26,28 @@ export default function BalancesBar({ accounts, balances, opening, closing, mism
           {cards.map(a => {
             const bal = balances[a.id] ?? 0
             const long = fmt(bal).length > 13
+            const warn = mismatches?.[a.id]
             return (
+              // Крестик — отдельная кнопка поверх карточки: кнопку внутрь кнопки вложить нельзя
+              <div key={a.id} className="relative min-w-0 flex">
               <button
-                key={a.id}
                 onClick={onOpenAccounts}
                 title="Счета: переименовать, добавить карту"
-                className={`min-w-0 text-left rounded-xl px-3 py-2 bg-gradient-to-br shadow-sm active:scale-[0.98] transition-transform ${accountStyle(a).card}`}
+                className={`flex-1 min-w-0 flex flex-col justify-start text-left rounded-xl px-3 py-2 bg-gradient-to-br shadow-sm active:scale-[0.98] transition-transform ${accountStyle(a).card}`}
               >
                 <div className="flex items-center gap-1.5 text-white/80 text-xs leading-none">
                   <EmojiGlyph emoji={a.icon} className="w-4 h-4 flex-shrink-0" /><span className="truncate">{a.name}</span>
                 </div>
                 <div className={`font-bold mt-1.5 whitespace-nowrap tabular-nums leading-tight ${long ? 'text-[15px]' : 'text-base'} ${bal >= 0 ? 'text-white' : 'text-red-200'}`}>{fmt(bal)}</div>
-                {mismatches?.[a.id] && (
-                  <div className="mt-1 text-[11px] leading-tight font-medium text-yellow-950 bg-yellow-300 rounded-md px-1.5 py-0.5 whitespace-nowrap overflow-hidden text-ellipsis"><Glyph name="alert" className="w-3 h-3 inline-block align-[-2px] mr-1" />в банке {fmt(mismatches[a.id].bank)}</div>
+                {warn && (
+                  <div className="mt-1 text-[11px] leading-tight font-medium text-yellow-950 bg-yellow-300 rounded-md pl-1.5 pr-7 py-1 min-h-[28px]"><Glyph name="alert" className="w-3 h-3 inline-block align-[-2px] mr-1" />в банке {fmt(warn.bank)}</div>
                 )}
               </button>
+              {warn && onHideMismatch && (
+                <button onClick={() => onHideMismatch(a.id)} aria-label="Убрать предупреждение" title="Убрать предупреждение"
+                  className="absolute right-3 bottom-2 w-7 h-7 rounded-md flex items-center justify-center text-yellow-950 text-sm font-bold hover:bg-yellow-400">✕</button>
+              )}
+              </div>
             )
           })}
           {/* Кнопка «＋» занимает свободную ячейку; при чётном числе карт новую добавляют с любой карточки */}
