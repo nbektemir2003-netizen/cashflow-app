@@ -2,6 +2,8 @@
 
 import { MONTHS_RU, MONTHS_RU_SHORT, fmt, DEFAULT_CATEGORIES } from '../lib/data'
 import { Transaction, Category } from '../lib/types'
+import SpendingPie from './SpendingPie'
+import { Glyph } from './Icon'
 import { MonthlyPlans, monthKey } from '../lib/storage'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
@@ -119,9 +121,14 @@ export default function HistoryView({ monthlyPlans, transactions, categories = D
         )}
       </div>
 
-      {/* Monthly table */}
-      <div className="bg-gray-200 dark:bg-gray-800 rounded-xl overflow-hidden">
-        <div className="grid grid-cols-4 px-4 py-2.5 border-b border-gray-300 dark:border-gray-700">
+      <SpendingPie transactions={transactions} categories={categories} />
+
+      {/* Таблица по месяцам — свёрнута, открывается нажатием */}
+      <details className="group bg-gray-200 dark:bg-gray-800 rounded-xl overflow-hidden">
+        <summary className="cursor-pointer list-none flex items-center justify-between px-4 py-3 text-gray-900 dark:text-white text-sm font-semibold">
+          Цифры по месяцам<Glyph name="chevron" className="w-4 h-4 text-gray-500 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="grid grid-cols-4 px-4 py-2.5 border-y border-gray-300 dark:border-gray-700">
           <div className="text-gray-500 text-xs font-medium">Месяц</div>
           <div className="text-gray-500 text-xs font-medium text-right">Доходы</div>
           <div className="text-gray-500 text-xs font-medium text-right">Расходы</div>
@@ -137,7 +144,7 @@ export default function HistoryView({ monthlyPlans, transactions, categories = D
             </div>
           </div>
         ))}
-      </div>
+      </details>
     </div>
   )
 }
